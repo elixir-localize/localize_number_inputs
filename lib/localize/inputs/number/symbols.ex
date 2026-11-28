@@ -136,28 +136,41 @@ defmodule Localize.Inputs.Number.Symbols do
 
   defp resolve_symbols(language_tag, number_system) do
     case Symbol.number_symbols_for(language_tag, number_system) do
-      {:ok, symbols} ->
-        {:ok, symbols}
-
-      {:error, _} ->
-        # CLDR doesn't always populate symbols for every
-        # (locale, system) pair. Fall back to the locale's
-        # *default* number system — the value at the `:default`
-        # key of `Localize.Number.System.number_systems_for/1`
-        # (e.g. `:latn` for `en`, `:arabext` for `fa`).
-        with {:ok, %{default: default_system}} <- System.number_systems_for(language_tag),
-             true <- default_system != number_system,
-             {:ok, symbols} <- Symbol.number_symbols_for(language_tag, default_system) do
-          {:ok, symbols}
-        else
-          _ ->
-            {:error,
-             NoNumberSymbolsError.exception(
-               locale: language_tag.cldr_locale_id,
-               number_system: number_system
-             )}
-        end
+      {:ok, symbols} -> {:ok, symbols}
+      {:error, _} -> default_system_symbols(language_tag, number_system)
     end
+  end
+
+  # CLDR doesn't always populate symbols for every (locale, system)
+  # pair. Fall back to the locale's *default* number system — the
+  # value at the `:default` key of
+  # `Localize.Number.System.number_systems_for/1` (e.g. `:latn` for
+  # `en`, `:arabext` for `fa`).
+  defp default_system_symbols(language_tag, number_system) do
+    case System.number_systems_for(language_tag) do
+      {:ok, %{default: default_system}} when default_system != number_system ->
+        language_tag
+        |> Symbol.number_symbols_for(default_system)
+        |> symbols_or_error(language_tag, number_system)
+
+      _other ->
+        {:error, no_symbols_error(language_tag, number_system)}
+    end
+  end
+
+  defp symbols_or_error({:ok, symbols}, _language_tag, _number_system) do
+    {:ok, symbols}
+  end
+
+  defp symbols_or_error(_result, language_tag, number_system) do
+    {:error, no_symbols_error(language_tag, number_system)}
+  end
+
+  defp no_symbols_error(language_tag, number_system) do
+    NoNumberSymbolsError.exception(
+      locale: language_tag.cldr_locale_id,
+      number_system: number_system
+    )
   end
 
   # An algorithmic number system (`:hant`, `:roman`, …) has no
