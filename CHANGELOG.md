@@ -6,6 +6,12 @@
 
 * `number_input/1` and `unit_input/1` take a bare `:name`, `:id` and `:value` in place of `:form` and `:field`, for inputs outside a changeset. Requires `localize_inputs_core ~> 0.3`.
 
+* `Localize.Inputs.Number.Symbols` has a `:digits` field, which both inputs render as `data-digits` for the hook.
+
+### Fixed
+
+* In a locale with digits of its own (`fa`, `ar-EG`, `ckb`, `bn`, `mr`, …) the `NumberInput` hook shows and accepts those digits, where AutoNumeric switched the field to Latin digits. It also reads Latin, Arabic-Indic and Extended Arabic-Indic digits as typed.
+
 ## [v0.2.2] — 2026-11-18
 
 ### Added

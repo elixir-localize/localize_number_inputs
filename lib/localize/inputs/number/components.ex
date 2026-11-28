@@ -33,19 +33,31 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     ## Digits
 
-    AutoNumeric writes and accepts Latin digits (0–9) only. With
-    it loaded, a field in a locale that has digits of its own
-    (`fa`, `ckb`, `bn`, `mr`, `my` and others) switches to Latin
-    digits when the hook starts, and digits typed or pasted in
-    the locale's own script are ignored. The submitted text keeps
-    the locale's separators and minus sign, and
-    `Localize.Inputs.Number.Parser.parse_number/2` reads it back.
+    The field shows and accepts the digits of the locale's number
+    system: Extended Arabic-Indic in `fa` (`۱٬۲۳۴٫۵`),
+    Arabic-Indic in `ar-EG` and `ckb` (`١٬٢٣٤٫٥`), Bengali in
+    `bn`, Devanagari in `mr`, and so on. The server renders the
+    digits in `data-digits`, from
+    `Localize.Inputs.Number.Symbols.number_for_locale/1`.
 
-    Without AutoNumeric the field is a plain input. The server
-    renders the locale's digits, and the parser accepts the
-    locale's digits and Latin digits alike. If AutoNumeric
-    rejects a locale's symbols, the hook falls back to that plain
-    input.
+    AutoNumeric writes and accepts Latin digits only, so in a
+    locale with digits of its own the hook formats the field
+    itself as the user types, with or without AutoNumeric loaded:
+    the locale's digits, separators, grouping and minus sign,
+    with the caret kept in place. It reads digits typed in the
+    locale's script, in Latin, in Arabic-Indic and in Extended
+    Arabic-Indic, so a Persian field takes input from an Arabic
+    keyboard, and writes them in the locale's script. It does not
+    clamp to `:min` and `:max` as AutoNumeric does; the validator
+    reports a value outside them. In a locale that writes Latin
+    digits AutoNumeric formats the field as before.
+
+    The submitted text is in the locale's digits, which
+    `Localize.Inputs.Number.Parser.parse_number/2` reads back with
+    `Localize.Number.Parser.parse/2`. Without the hook the field
+    is a plain input, and the parser reads the locale's digits
+    and Latin digits alike. If AutoNumeric rejects a locale's
+    symbols, the hook falls back to that plain input.
 
     ## Grouping
 
@@ -98,16 +110,17 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     Renders an `<input type="text" inputmode="decimal">` wrapped
     in a `<div>` that carries `data-` attributes the JS hook
-    reads (locale, separators, minus sign, min/max, decimals).
+    reads (locale, separators, digits, minus sign, min/max,
+    decimals).
     The input carries the value as a plain decimal string in
     `data-amount` (`"1234.56"`), which the hook starts
     AutoNumeric from and resyncs to after each LiveView update.
     With AutoNumeric loaded the input live-formats as the user
     types; without it, the server-side parser
     (`Localize.Inputs.Number.Parser.parse_number/2`) accepts whatever
-    the user typed on submit. AutoNumeric shows and accepts Latin
-    digits only, in every locale; see "Digits" in the module
-    documentation.
+    the user typed on submit. In a locale with digits of its own
+    the hook formats the field in those digits; see "Digits" in
+    the module documentation.
 
     The form value submits in the user's *locale-formatted* shape
     — exactly what AutoNumeric was displaying. Parse it on the
@@ -200,6 +213,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-group={@locale_data.group}
         data-grouping={grouping_attr(@locale_data.grouping)}
         data-number-system={@locale_data.number_system}
+        data-digits={@locale_data.digits}
         data-minus={@locale_data.minus_sign}
         data-integer={to_string(@integer)}
         data-decimals={value_attr(@decimals)}
@@ -492,6 +506,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           data-group={@locale_data.group}
           data-grouping={grouping_attr(@locale_data.grouping)}
           data-number-system={@locale_data.number_system}
+          data-digits={@locale_data.digits}
           data-minus={@locale_data.minus_sign}
           data-integer={to_string(@integer)}
           data-decimals={value_attr(@decimals)}

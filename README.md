@@ -62,11 +62,11 @@ new LiveSocket("/live", Socket, {
 })
 ```
 
+AutoNumeric formats fields in locales that write Latin digits. In a locale with digits of its own, such as `fa`, `ar-EG`, `bn` or `mr`, the hook formats the field itself in those digits, and the server's parser reads them.
+
 `"localize_number_inputs"` resolves because Phoenix's generated esbuild config puts `deps` on `NODE_PATH`, as it does for `"phoenix_html"`. If your build doesn't, import `"../../deps/localize_number_inputs/priv/static/localize_number_inputs.js"` instead.
 
-Without AutoNumeric loaded the input still works — the server-side parser accepts whatever the user typed on submit. Live formatting and cursor preservation are off in that fallback.
-
-AutoNumeric shows and accepts Latin digits (0–9) only. In a locale with digits of its own (`fa`, `ckb`, `bn`, `mr`, `my` and others) the field switches to Latin digits when the hook starts, and digits typed or pasted in the locale's own script are ignored. The submitted text keeps the locale's separators, and the server-side parser reads it back.
+Without AutoNumeric loaded the input still works — the server-side parser accepts whatever the user typed on submit. Live formatting and cursor preservation are off in that fallback, except in a locale with digits of its own, which the hook formats without AutoNumeric.
 
 ## License
 

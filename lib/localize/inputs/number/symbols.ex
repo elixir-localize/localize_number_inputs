@@ -3,9 +3,9 @@ defmodule Localize.Inputs.Number.Symbols do
   Locale-derived display data for number form inputs.
 
   Returns the decimal/grouping separator characters, the active
-  number system, the locale's minus sign and its digit grouping
-  — everything a JS hook needs to render a number in the user's
-  locale.
+  number system and its digits, the locale's minus sign and its
+  digit grouping — everything a JS hook needs to render a number
+  in the user's locale.
 
   All locale lookups go through `Localize.validate_locale/1`;
   the resulting `t:Localize.LanguageTag.t/0`'s
@@ -33,6 +33,10 @@ defmodule Localize.Inputs.Number.Symbols do
   * `:number_system` — the active number system (`:latn`,
     `:arab`, `:arabext`, …).
 
+  * `:digits` — the ten digits of the number system, zero to
+    nine, as one string (`"0123456789"` for `:latn`,
+    `"۰۱۲۳۴۵۶۷۸۹"` for `:arabext`).
+
   * `:decimal` — the locale's decimal separator character.
 
   * `:group` — the locale's grouping separator character.
@@ -50,6 +54,7 @@ defmodule Localize.Inputs.Number.Symbols do
           locale: atom(),
           language_tag: LanguageTag.t(),
           number_system: atom(),
+          digits: String.t(),
           decimal: String.t(),
           group: String.t(),
           minus_sign: String.t(),
@@ -60,6 +65,7 @@ defmodule Localize.Inputs.Number.Symbols do
     :locale,
     :language_tag,
     :number_system,
+    :digits,
     :decimal,
     :group,
     :minus_sign,
@@ -99,6 +105,10 @@ defmodule Localize.Inputs.Number.Symbols do
       iex> info.grouping
       %{first: 3, rest: 2}
 
+      iex> {:ok, info} = Localize.Inputs.Number.Symbols.number_for_locale(:fa)
+      iex> {info.number_system, info.digits}
+      {:arabext, "۰۱۲۳۴۵۶۷۸۹"}
+
   """
   @spec number_for_locale(LanguageTag.t() | atom() | String.t() | nil) ::
           {:ok, t()} | {:error, Exception.t()}
@@ -106,12 +116,14 @@ defmodule Localize.Inputs.Number.Symbols do
     with {:ok, language_tag} <- Localize.validate_locale(locale || Localize.get_locale()),
          {:ok, number_system} <- System.number_system_from_locale(language_tag),
          {:ok, symbols} <- resolve_symbols(language_tag, number_system),
+         {:ok, digits} <- digits_for(number_system),
          {:ok, grouping} <- Format.default_grouping_for(language_tag) do
       {:ok,
        %__MODULE__{
          locale: language_tag.cldr_locale_id,
          language_tag: language_tag,
          number_system: number_system,
+         digits: digits,
          decimal: symbol_string(symbols.decimal),
          group: symbol_string(symbols.group),
          minus_sign: symbol_string(symbols.minus_sign),
@@ -145,6 +157,16 @@ defmodule Localize.Inputs.Number.Symbols do
                number_system: number_system
              )}
         end
+    end
+  end
+
+  # An algorithmic number system (`:hant`, `:roman`, …) has no
+  # ten digits; the hook then works in Latin digits, as
+  # AutoNumeric does.
+  defp digits_for(number_system) do
+    case System.number_system_digits(number_system) do
+      {:ok, digits} -> {:ok, digits}
+      {:error, _} -> {:ok, "0123456789"}
     end
   end
 

@@ -16,12 +16,14 @@
 // accepts whatever the user typed, but live formatting and cursor
 // preservation are off.
 //
-// AutoNumeric writes and accepts Latin digits only. In locales
-// with digits of their own (fa, ckb, bn, mr, my…) the field
-// switches to Latin digits when the hook starts, and AutoNumeric
-// ignores digits typed or pasted in the locale's script. The
-// submitted text keeps the locale's separators, and the server
-// parser reads it.
+// AutoNumeric writes and accepts Latin digits only, so it runs
+// only in locales that write Latin digits. In a locale with
+// digits of its own (fa, ar-EG, ckb, bn, mr, my…) the hook
+// formats the field itself as the user types, in the locale's
+// digits, separators and minus sign, with or without AutoNumeric
+// loaded. It reads digits typed in the locale's script, in Latin,
+// in Arabic-Indic and in Extended Arabic-Indic, and writes them
+// in the locale's script, which the server's parser reads.
 
 let AutoNumericCtor =
   (typeof window !== "undefined" && window.AutoNumeric) || null;
@@ -32,6 +34,8 @@ export function configure({ AutoNumeric }) {
   AutoNumericCtor = AutoNumeric || AutoNumericCtor;
 }
 
+const LATIN_DIGITS = "0123456789";
+
 function readData(el) {
   const d = el.dataset;
   const num = (v) => (v == null || v === "" ? null : Number(v));
@@ -41,6 +45,7 @@ function readData(el) {
     group: d.group || ",",
     grouping: d.grouping || "3,3",
     minus: d.minus || "-",
+    digits: d.digits && [...d.digits].length === 10 ? d.digits : LATIN_DIGITS,
     integer: d.integer === "true",
     decimals: num(d.decimals),
     min: d.min || null,
@@ -106,6 +111,168 @@ function buildAutoNumericOptions(data, amount) {
     onInvalidPaste: "clamp",
     digitalGroupSpacing: autoNumericGroupSpacing(data.grouping),
   };
+}
+
+// ── Locale digits ───────────────────────────────────────────
+
+// Digits a user may type whatever the locale: Latin, then
+// Arabic-Indic (U+0660…) and Extended Arabic-Indic (U+06F0…),
+// which Arabic and Persian keyboards produce. The locale's own
+// digits are added to these when the field starts.
+const TYPED_DIGITS = [LATIN_DIGITS, "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
+  "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9"];
+
+const MINUS_SIGNS = /^[-\u2212\u2013\u2014]/;
+
+function usesOwnDigits(data) {
+  return data.digits !== LATIN_DIGITS;
+}
+
+// Map every digit the user may type to its value.
+function digitValues(data) {
+  const values = new Map();
+  for (const set of [...TYPED_DIGITS, data.digits]) {
+    [...set].forEach((digit, value) => values.set(digit, value));
+  }
+  return values;
+}
+
+// The characters read as the decimal separator: the locale's,
+// and "." and the Arabic decimal separator unless the locale
+// groups with them.
+function decimalSeparators(data) {
+  return [data.decimal, ".", "\u066b"].filter((c) => c && c !== data.group);
+}
+
+function groupDigits(integer, grouping) {
+  const [first, rest] = (grouping || "3,3").split(",").map(Number);
+  if (!first || integer.length <= first) return [integer];
+  const groups = [integer.slice(-first)];
+  let remaining = integer.slice(0, -first);
+  const size = rest || first;
+  while (remaining.length > size) {
+    groups.unshift(remaining.slice(-size));
+    remaining = remaining.slice(0, -size);
+  }
+  if (remaining) groups.unshift(remaining);
+  return groups;
+}
+
+// Reformat `value` in the locale's digits, separators and minus
+// sign, and move `caret` so the same number of digits (and the
+// decimal separator) stand before it. Characters that are no
+// part of a number are dropped. Returns `{ value, caret }`.
+function formatOwnDigits(value, caret, data) {
+  const values = digitValues(data);
+  const decimals = decimalSeparators(data);
+  const maxFraction = data.integer ? 0 : (data.decimals ?? 6);
+  const bare = value.replace(DIRECTION_MARKS, "").trim();
+  const minus = autoNumericMinus(data.minus);
+  const negative =
+    MINUS_SIGNS.test(bare) || bare.startsWith(minus) || /^\(.*\)$/.test(bare);
+
+  let integer = "";
+  let fraction = "";
+  let hasDecimal = false;
+  let significant = 0;
+
+  // `caret` counts UTF-16 code units, as `selectionStart` does.
+  let offset = 0;
+
+  [...value].forEach((char) => {
+    const counts = offset < caret;
+    offset += char.length;
+    const isDigit = values.has(char);
+    const isDecimal = !hasDecimal && maxFraction > 0 && decimals.includes(char);
+    if (!isDigit && !isDecimal) return;
+
+    if (isDecimal) {
+      hasDecimal = true;
+      if (counts) significant += 1;
+    } else if (!hasDecimal) {
+      integer += values.get(char);
+      if (counts) significant += 1;
+    } else if (fraction.length < maxFraction) {
+      fraction += values.get(char);
+      if (counts) significant += 1;
+    }
+  });
+
+  // Leading zeros go, and the dropped digits stop counting
+  // before the caret.
+  const trimmed = integer.replace(/^0+(?=\d)/, "");
+  significant = Math.max(0, significant - (integer.length - trimmed.length));
+  if (hasDecimal && trimmed === "") {
+    integer = "0";
+    if (significant > 0) significant += 1;
+  } else {
+    integer = trimmed;
+  }
+
+  const ownDigits = [...data.digits];
+  const native = (digits) => [...digits].map((d) => ownDigits[Number(d)]).join("");
+  const prefix = negative ? data.minus : "";
+  const parts = groupDigits(integer, data.grouping).map(native);
+  let formatted = prefix + parts.join(data.group);
+  if (hasDecimal) formatted += data.decimal + native(fraction);
+
+  return { value: formatted, caret: caretAfter(formatted, prefix, significant, data) };
+}
+
+// The position in `formatted` just after the `count`th digit or
+// decimal separator, counted after the minus sign.
+function caretAfter(formatted, prefix, count, data) {
+  const chars = [...formatted];
+  let position = [...prefix].length;
+  let seen = 0;
+  while (seen < count && position < chars.length) {
+    const char = chars[position];
+    if (char !== data.group) seen += 1;
+    position += 1;
+  }
+  return chars.slice(0, position).join("").length;
+}
+
+function startOwnDigits(hook) {
+  if (hook.onOwnDigits) return;
+  hook.onOwnDigits = (event) => {
+    if (event.isComposing) return;
+    const input = hook.input;
+    const caret = input.selectionStart ?? input.value.length;
+    // As with AutoNumeric, the field allows at least the server
+    // amount's own fraction digits, so editing never truncates it.
+    const configured = hook.data.decimals ?? (hook.data.integer ? 0 : 6);
+    const decimals = Math.max(configured, amountDecimals(input.dataset.amount));
+    const result = formatOwnDigits(input.value, caret, { ...hook.data, decimals });
+    if (result.value === input.value) return;
+    input.value = result.value;
+    if (document.activeElement === input) input.setSelectionRange(result.caret, result.caret);
+  };
+  hook.input.addEventListener("input", hook.onOwnDigits);
+
+  // Deleting a group separator alone changes nothing, since the
+  // field regroups at once. Step over it so Backspace and Delete
+  // remove the digit beside it.
+  hook.onOwnDigitsKey = (event) => {
+    const input = hook.input;
+    if (input.selectionStart !== input.selectionEnd) return;
+    const caret = input.selectionStart;
+    const group = hook.data.group;
+    if (event.key === "Backspace" && input.value.slice(caret - group.length, caret) === group) {
+      input.setSelectionRange(caret - group.length, caret - group.length);
+    } else if (event.key === "Delete" && input.value.slice(caret, caret + group.length) === group) {
+      input.setSelectionRange(caret + group.length, caret + group.length);
+    }
+  };
+  hook.input.addEventListener("keydown", hook.onOwnDigitsKey);
+}
+
+function stopOwnDigits(hook) {
+  if (!hook.onOwnDigits) return;
+  hook.input.removeEventListener("input", hook.onOwnDigits);
+  hook.input.removeEventListener("keydown", hook.onOwnDigitsKey);
+  hook.onOwnDigits = null;
+  hook.onOwnDigitsKey = null;
 }
 
 function cssEscape(value) {
@@ -196,9 +363,22 @@ function startAutoNumeric(hook) {
 // attributes and the server's amount after each patch and hand
 // them to AutoNumeric.
 function syncAutoNumeric(hook) {
-  if (!hook.input || !AutoNumericCtor || hook.failed) return;
+  if (!hook.input) return;
 
   hook.data = readData(hook.el);
+
+  // A patch can change the locale, and with it whether the field
+  // writes the locale's own digits or AutoNumeric's Latin ones.
+  if (usesOwnDigits(hook.data)) {
+    if (!hook.onOwnDigits) startField(hook);
+    return;
+  }
+  if (hook.onOwnDigits) {
+    startField(hook);
+    return;
+  }
+
+  if (!AutoNumericCtor || hook.failed) return;
 
   // LiveView leaves a focused input's value alone, so the user's
   // typing stays authoritative until they leave the field.
@@ -326,17 +506,7 @@ export const NumberInput = {
     if (!this.input) return;
 
     this.data = readData(this.el);
-
-    // No submit-time canonicalisation: the form value is the
-    // user's locale-formatted string. The server parses it with
-    // the locale. Wire format is identical with or without
-    // AutoNumeric loaded — no canonical-vs-locale ambiguity for
-    // the server to puzzle out.
-    if (AutoNumericCtor) {
-      startAutoNumeric(this);
-    } else {
-      usePlainInput(this);
-    }
+    startField(this);
   },
 
   updated() {
@@ -345,8 +515,29 @@ export const NumberInput = {
 
   destroyed() {
     stopAutoNumeric(this);
+    stopOwnDigits(this);
   },
 };
+
+// No submit-time canonicalisation: the form value is the user's
+// locale-formatted string, which the server parses with the
+// locale. Wire format is identical with or without AutoNumeric
+// loaded. A locale with digits of its own is formatted by the
+// hook; any other by AutoNumeric when it is loaded.
+function startField(hook) {
+  stopAutoNumeric(hook);
+  stopOwnDigits(hook);
+  stopPlainInput(hook);
+  hook.failed = false;
+
+  if (usesOwnDigits(hook.data)) {
+    startOwnDigits(hook);
+  } else if (AutoNumericCtor) {
+    startAutoNumeric(hook);
+  } else {
+    usePlainInput(hook);
+  }
+}
 
 // Sheet-variant breakpoint (matches the CSS rule's expectation).
 const UNIT_PICKER_SHEET_BREAKPOINT_PX = 600;
