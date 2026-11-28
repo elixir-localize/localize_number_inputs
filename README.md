@@ -13,7 +13,7 @@ Built on top of [`localize`](https://hex.pm/packages/localize) and [`localize_in
 ```elixir
 def deps do
   [
-    {:localize_number_inputs, "~> 0.2"},
+    {:localize_number_inputs, "~> 0.3"},
 
     # Activate the HEEx components:
     {:phoenix_html, "~> 4.0"},
@@ -32,7 +32,11 @@ end
 <.number_input form={@form} field={:rating}   min={0} max={5} decimals={1} />
 
 <.unit_input form={@form} field={:height} category="length" />
+
+<.number_input name="min_price" value={@filters["min_price"]} />
 ```
+
+Every component takes a `Phoenix.HTML.Form` and a field, or a plain `name` and `value` for inputs that belong to no changeset, such as a filter bar.
 
 Import via `import Localize.Inputs.Number.Components` in your view module. Parse server-side via `Localize.Inputs.Number.Parser.parse_number/2`.
 

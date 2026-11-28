@@ -126,6 +126,16 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:field` — the form field as an atom.
 
+    * `:name` — the input's name, for an input that belongs to
+      no form, such as a filter field. Takes precedence over
+      `:form` and `:field`; give one or the other.
+
+    * `:id` — the input's id. Defaults to the form field's id,
+      or one derived from `:name`.
+
+    * `:value` — the value to show: a number, a `Decimal` or a
+      string. Otherwise pulled from `@form[@field]`.
+
     * `:locale` — display locale, as a string, an atom or a
       `t:Localize.LanguageTag.t/0`. Defaults to
       `Localize.get_locale/0`. It is validated once per render;
@@ -158,10 +168,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
         <.number_input form={@form} field={:quantity} integer={true} min={1} max={999} />
         <.number_input form={@form} field={:rating} min={0} max={5} decimals={1} />
+        <.number_input name="min_price" value={@filters["min_price"]} />
 
     """
-    attr(:form, Phoenix.HTML.Form, required: true)
-    attr(:field, :atom, required: true)
+    attr(:form, Phoenix.HTML.Form, default: nil)
+    attr(:field, :atom, default: nil)
+    attr(:name, :string, default: nil)
+    attr(:id, :string, default: nil)
     attr(:value, :any, default: nil)
     attr(:locale, :any, default: nil)
     attr(:integer, :boolean, default: false)
@@ -218,26 +231,21 @@ if Code.ensure_loaded?(Phoenix.Component) and
       language_tag = validated_locale(assigns[:locale])
       locale_data = safe_number_for_locale(language_tag)
 
-      field_struct = assigns.form[assigns.field]
-      name = field_struct.name
-      id = field_struct.id
+      %{name: name, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
 
       assigns
       |> assign(:language_tag, language_tag)
       |> assign(:locale_data, locale_data)
       |> assign(:name, name)
       |> assign(:id, id)
+      |> assign(:value, value)
       |> assign_new(:placeholder, fn -> nil end)
       |> assign_new(:class, fn -> nil end)
       |> assign_new(:input_class, fn -> nil end)
     end
 
     defp assign_number_value(assigns) do
-      explicit = assigns.value
-      form_value = (assigns.form[assigns.field] || %{}).value
-      raw = explicit || form_value
-
-      {formatted, plain_amount} = format_value(raw, assigns.language_tag)
+      {formatted, plain_amount} = format_value(assigns.value, assigns.language_tag)
 
       assigns
       |> assign(:formatted_value, formatted)
@@ -389,6 +397,18 @@ if Code.ensure_loaded?(Phoenix.Component) and
       sub-fields submit under `params[field][amount]` and
       `params[field][unit]`.
 
+    * `:name` — the base name, for an input that belongs to no
+      form. The sub-fields are named `<name>[amount]` and
+      `<name>[unit]`. Takes precedence over `:form` and
+      `:field`.
+
+    * `:id` — the base id. Defaults to the form field's id, or
+      one derived from `:name`.
+
+    * `:value` — the value: a map with `"amount"` and `"unit"`
+      (or `:amount` and `:unit`) keys, or a bare amount.
+      Otherwise pulled from `@form[@field]`.
+
     * `:category` — the unit category as a string (e.g.
       `"length"`). **Required.** See
       `Localize.Inputs.Number.Unit.known_categories/0`.
@@ -421,9 +441,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
           min={0}
         />
 
+        <.unit_input name="height" value={%{"amount" => "1.8", "unit" => "meter"}} category="length" />
+
     """
-    attr(:form, Phoenix.HTML.Form, required: true)
-    attr(:field, :atom, required: true)
+    attr(:form, Phoenix.HTML.Form, default: nil)
+    attr(:field, :atom, default: nil)
+    attr(:name, :string, default: nil)
+    attr(:id, :string, default: nil)
     attr(:category, :string, required: true)
     attr(:default_unit, :string, default: nil)
     attr(:locale, :any, default: nil)
@@ -454,7 +478,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         <input
           type="text"
           inputmode={if @integer, do: "numeric", else: "decimal"}
-          name={"#{@name_base}[amount]"}
+          name={@name_base && "#{@name_base}[amount]"}
           id={"#{@id}-amount"}
           value={@formatted_amount}
           data-amount={@plain_amount}
@@ -477,7 +501,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           {@rest}
         />
         <.unit_picker
-          name={"#{@name_base}[unit]"}
+          name={@name_base && "#{@name_base}[unit]"}
           input_id={"#{@id}-unit"}
           current={@selected_unit}
           category={@category}
@@ -646,9 +670,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           include_prefixed: assigns.include_prefixed
         )
 
-      field_struct = assigns.form[assigns.field]
-      name_base = field_struct.name
-      id = field_struct.id
+      %{name: name_base, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
 
       assigns
       |> assign(:language_tag, language_tag)
@@ -656,6 +678,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:unit_data, unit_data)
       |> assign(:name_base, name_base)
       |> assign(:id, id)
+      |> assign(:value, value)
       |> assign_new(:placeholder, fn -> nil end)
       |> assign_new(:class, fn -> nil end)
       |> assign_new(:input_class, fn -> nil end)
@@ -663,10 +686,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     end
 
     defp assign_unit_value(assigns) do
-      explicit = assigns.value
-      form_value = (assigns.form[assigns.field] || %{}).value
-
-      {amount, unit} = extract_amount_and_unit(explicit || form_value)
+      {amount, unit} = extract_amount_and_unit(assigns.value)
 
       selected_unit = unit || assigns.default_unit || default_unit(assigns.unit_data)
       {formatted, plain_amount} = format_value(amount, assigns.language_tag)

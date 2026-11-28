@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.3.0] — Unreleased
+
+### Added
+
+* `number_input/1` and `unit_input/1` take a bare `:name`, `:id` and `:value` in place of `:form` and `:field`, for inputs outside a changeset. Requires `localize_inputs_core ~> 0.3`.
+
 ## [v0.2.2] — 2026-11-18
 
 ### Added
