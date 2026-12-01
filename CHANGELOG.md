@@ -8,7 +8,13 @@
 
 * `Localize.Inputs.Number.Symbols` has a `:digits` field, which both inputs render as `data-digits` for the hook.
 
+### Changed
+
+* Requires `localize ~> 1.12`. The `:locale` field of `Symbols` and `Unit` is the language tag's `:matched_locale_id`, which replaces `:cldr_locale_id`.
+
 ### Fixed
+
+* `unit_input/1` takes its measurement system from `Localize.Unit.measurement_system_from_locale/2`, so `en-u-ms-metric` offers metric units and `en-u-rg-gbzzzz` UK units.
 
 * In a locale with digits of its own (`fa`, `ar-EG`, `ckb`, `bn`, `mr`, …) the `NumberInput` hook shows and accepts those digits, where AutoNumeric switched the field to Latin digits. It also reads Latin, Arabic-Indic and Extended Arabic-Indic digits as typed.
 

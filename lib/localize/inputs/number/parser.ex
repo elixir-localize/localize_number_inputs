@@ -79,9 +79,7 @@ defmodule Localize.Inputs.Number.Parser do
   # the caller — rule 2 from CLAUDE.md.
   def parse_number(other, _options) do
     {:error,
-     %ArgumentError{
-       message: "parse_number/2 expects a binary or nil; got #{inspect(other)}"
-     }}
+     ArgumentError.exception("parse_number/2 expects a binary or nil; got #{inspect(other)}")}
   end
 
   @doc """

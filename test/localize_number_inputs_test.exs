@@ -4,6 +4,7 @@ defmodule Localize.NumberInputsTest do
   doctest Localize.Inputs.Number.Parser
   doctest Localize.Inputs.Number.Validator
   doctest Localize.Inputs.Number.Symbols
+  doctest Localize.Inputs.Number.Unit
 
   describe "Parser.parse_number/2" do
     test "parses en locale conventions" do
@@ -26,6 +27,15 @@ defmodule Localize.NumberInputsTest do
     test "blank input is nil" do
       assert {:ok, nil} = Localize.Inputs.Number.Parser.parse_number("", locale: :en)
       assert {:ok, nil} = Localize.Inputs.Number.Parser.parse_number(nil, locale: :en)
+    end
+
+    test "input that is not a binary is an ArgumentError" do
+      for value <- [:"", 12, %{}, [1]] do
+        assert {:error, %ArgumentError{message: message}} =
+                 Localize.Inputs.Number.Parser.parse_number(value, locale: :en)
+
+        assert message =~ "expects a binary or nil"
+      end
     end
 
     test "reads any pasted space as the group where the locale groups with a space" do
@@ -86,10 +96,10 @@ defmodule Localize.NumberInputsTest do
       assert data.group == "."
     end
 
-    test "uses the cldr_locale_id from the validated LanguageTag" do
+    test "uses the matched_locale_id from the validated LanguageTag" do
       assert {:ok, data} = Localize.Inputs.Number.Symbols.number_for_locale("en-AU")
       assert is_atom(data.locale)
-      assert data.language_tag.cldr_locale_id == data.locale
+      assert data.language_tag.matched_locale_id == data.locale
     end
 
     test "non-Latin number system: ar uses arab digits" do
@@ -100,6 +110,31 @@ defmodule Localize.NumberInputsTest do
     test "invalid locale returns a semantic exception" do
       assert {:error, %Localize.InvalidLocaleError{}} =
                Localize.Inputs.Number.Symbols.number_for_locale("xx-XX")
+    end
+  end
+
+  describe "Unit.unit_for_locale/2" do
+    test "the measurement system follows the locale's territory" do
+      assert {:ok, %{measurement_system: :us}} =
+               Localize.Inputs.Number.Unit.unit_for_locale("en", category: "length")
+
+      assert {:ok, %{measurement_system: :uk}} =
+               Localize.Inputs.Number.Unit.unit_for_locale("en-GB", category: "length")
+    end
+
+    test "the -u-ms keyword overrides the territory's system" do
+      assert {:ok, %{measurement_system: :metric}} =
+               Localize.Inputs.Number.Unit.unit_for_locale("en-u-ms-metric", category: "length")
+    end
+
+    test "the -u-rg region override chooses the system" do
+      assert {:ok, %{measurement_system: :uk}} =
+               Localize.Inputs.Number.Unit.unit_for_locale("en-u-rg-gbzzzz", category: "length")
+    end
+
+    test "a locale with a world territory is metric" do
+      assert {:ok, %{measurement_system: :metric}} =
+               Localize.Inputs.Number.Unit.unit_for_locale("eo", category: "length")
     end
   end
 end

@@ -9,7 +9,7 @@ defmodule Localize.Inputs.Number.Symbols do
 
   All locale lookups go through `Localize.validate_locale/1`;
   the resulting `t:Localize.LanguageTag.t/0`'s
-  `:cldr_locale_id` is the canonical id reported back. Number
+  `:matched_locale_id` is the id reported back. Number
   system resolution goes through
   `Localize.Number.System.number_system_from_locale/1` so
   Arabic-Indic, Persian, and other non-Latin digit systems work
@@ -26,7 +26,9 @@ defmodule Localize.Inputs.Number.Symbols do
   @typedoc """
   Locale display data resolved by `number_for_locale/1`.
 
-  * `:locale` — the canonical CLDR locale id (atom).
+  * `:locale` — the matched locale id (atom): the configured
+    locale whose data serves the request, from the language
+    tag's `:matched_locale_id`.
 
   * `:language_tag` — the full `t:Localize.LanguageTag.t/0`.
 
@@ -119,8 +121,8 @@ defmodule Localize.Inputs.Number.Symbols do
          {:ok, digits} <- digits_for(number_system),
          {:ok, grouping} <- Format.default_grouping_for(language_tag) do
       {:ok,
-       %__MODULE__{
-         locale: language_tag.cldr_locale_id,
+       struct!(__MODULE__,
+         locale: language_tag.matched_locale_id,
          language_tag: language_tag,
          number_system: number_system,
          digits: digits,
@@ -128,7 +130,7 @@ defmodule Localize.Inputs.Number.Symbols do
          group: symbol_string(symbols.group),
          minus_sign: symbol_string(symbols.minus_sign),
          grouping: grouping.integer
-       }}
+       )}
     end
   end
 
@@ -168,7 +170,7 @@ defmodule Localize.Inputs.Number.Symbols do
 
   defp no_symbols_error(language_tag, number_system) do
     NoNumberSymbolsError.exception(
-      locale: language_tag.cldr_locale_id,
+      locale: language_tag.matched_locale_id,
       number_system: number_system
     )
   end

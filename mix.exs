@@ -69,7 +69,7 @@ defmodule Localize.NumberInputs.MixProject do
 
   defp deps do
     [
-      {:localize, "~> 1.7"},
+      {:localize, "~> 1.12"},
       {:localize_inputs_core, "~> 0.3"},
       {:phoenix_html, "~> 4.0", optional: true},
       {:phoenix_live_view, "~> 1.0", optional: true},

@@ -27,14 +27,18 @@ defmodule Localize.Inputs.Number.Unit do
   @typedoc """
   Locale display data resolved by `unit_for_locale/2`.
 
-  * `:locale` — the canonical CLDR locale id (atom).
+  * `:locale` — the matched locale id (atom): the configured
+    locale whose data serves the request, from the language
+    tag's `:matched_locale_id`.
 
   * `:language_tag` — the full `t:Localize.LanguageTag.t/0`.
 
   * `:category` — the unit category as a string (e.g. `"length"`).
 
   * `:measurement_system` — the locale's default measurement
-    system as an atom (`:metric`, `:us`, `:uk`).
+    system as an atom (`:metric`, `:us`, `:uk`), from
+    `Localize.Unit.measurement_system_from_locale/2`, so the
+    `-u-ms` keyword and the `-u-rg` region override apply.
 
   * `:unit` — the selected unit name as a string, or `nil` if
     the caller didn't specify one.
@@ -180,23 +184,27 @@ defmodule Localize.Inputs.Number.Unit do
     include_prefixed = Keyword.get(options, :include_prefixed, false)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale || Localize.get_locale()),
-         :ok <- validate_category(category) do
-      system = measurement_system(language_tag)
-
+         :ok <- validate_category(category),
+         {:ok, system} <- Localize.Unit.measurement_system_from_locale(language_tag) do
       preferred = preferred_unit_names(category, system)
       all = all_unit_names(category, include_prefixed)
 
+      all_units =
+        all
+        |> name_pairs(language_tag)
+        |> Enum.sort_by(&elem(&1, 1))
+
       {:ok,
-       %__MODULE__{
-         locale: language_tag.cldr_locale_id,
+       struct!(__MODULE__,
+         locale: language_tag.matched_locale_id,
          language_tag: language_tag,
          category: category,
          measurement_system: system,
          unit: selected,
          unit_display_name: selected && localized_name(selected, language_tag),
          preferred_units: name_pairs(preferred, language_tag),
-         all_units: name_pairs(all, language_tag) |> Enum.sort_by(&elem(&1, 1))
-       }}
+         all_units: all_units
+       )}
     end
   end
 
@@ -268,12 +276,6 @@ defmodule Localize.Inputs.Number.Unit do
          "unknown unit category #{inspect(category)} — known categories: #{inspect(known_categories())}"
        )}
     end
-  end
-
-  defp measurement_system(%LanguageTag{territory: territory}) when is_atom(territory) do
-    Localize.Unit.measurement_system_for_territory(territory)
-  rescue
-    _ -> :metric
   end
 
   defp name_pairs(unit_names, language_tag) do

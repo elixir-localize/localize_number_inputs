@@ -242,7 +242,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # ── Internal: shared assigns ──────────────────────────────
 
     defp assign_common(assigns) do
-      language_tag = validated_locale(assigns[:locale])
+      language_tag = Localize.Inputs.Locale.resolve(assigns[:locale])
       locale_data = safe_number_for_locale(language_tag)
 
       %{name: name, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
@@ -676,7 +676,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # ── Internal: unit_input assigns ──────────────────────────
 
     defp assign_unit_common(assigns) do
-      language_tag = validated_locale(assigns[:locale])
+      language_tag = Localize.Inputs.Locale.resolve(assigns[:locale])
       locale_data = safe_number_for_locale(language_tag)
 
       unit_data =
@@ -738,37 +738,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     # ── Defensive locale-data wrappers ────────────────────────
 
-    # The one place a caller's `:locale` is validated; every
-    # lookup and format after it takes the resulting tag. `nil`
-    # means the current locale, which is already a validated tag.
-    # Components must not raise on an unknown locale, so an
-    # invalid one renders as `:en`, the value as well as the
-    # separators the hook is given.
-    defp validated_locale(nil) do
-      Localize.get_locale()
-    end
-
-    defp validated_locale(locale) do
-      case Localize.validate_locale(locale) do
-        {:ok, language_tag} -> language_tag
-        {:error, _} -> fallback_locale()
-      end
-    end
-
-    # `nil` only when even `:en` does not validate, a broken
-    # Localize installation; the components then render without
-    # locale data rather than raise.
-    defp fallback_locale do
-      case Localize.validate_locale(:en) do
-        {:ok, language_tag} -> language_tag
-        {:error, _} -> nil
-      end
-    end
-
     # The fallback chain stops at `:en` — if even `:en` errors,
     # that's a Localize installation problem worth surfacing.
     defp safe_number_for_locale(nil) do
-      %Symbols{}
+      struct!(Symbols)
     end
 
     defp safe_number_for_locale(locale) do
@@ -779,13 +752,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
         _ ->
           case Symbols.number_for_locale(:en) do
             {:ok, data} -> data
-            _ -> %Symbols{}
+            _ -> struct!(Symbols)
           end
       end
     end
 
     defp safe_unit_for_locale(nil, _options) do
-      %Unit{preferred_units: [], all_units: []}
+      struct!(Unit, preferred_units: [], all_units: [])
     end
 
     defp safe_unit_for_locale(locale, options) do
@@ -804,7 +777,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
               # `Protocol.UndefinedError`. Coalesce the
               # iterable fields to empty lists so the render
               # path never sees a non-enumerable.
-              %Unit{preferred_units: [], all_units: []}
+              struct!(Unit, preferred_units: [], all_units: [])
           end
       end
     end
@@ -814,7 +787,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp default_unit(_), do: nil
 
     defp assign_unit_picker(assigns) do
-      language_tag = validated_locale(assigns[:locale])
+      language_tag = Localize.Inputs.Locale.resolve(assigns[:locale])
 
       unit_data =
         safe_unit_for_locale(language_tag,
