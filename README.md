@@ -1,12 +1,24 @@
 # Localize.Inputs.Number
 
-Locale-aware number-like form input components for Phoenix LiveView:
+Locale-aware number and unit-of-measure form inputs for Phoenix LiveView, built on [Localize](https://hex.pm/packages/localize) CLDR data. Values show in the user's locale (separators, grouping, digits and minus sign) and are parsed back on the server in the same locale. For date inputs install [`localize_datetime_inputs`](https://hex.pm/packages/localize_datetime_inputs) alongside.
 
-* **`<.number_input>`** — locale-formatted decimal/integer input with live cursor-preserving formatting via [AutoNumeric](https://autonumeric.org/).
+## Features
 
-* **`<.unit_input>` + `<.unit_picker>`** — number paired with a searchable unit-of-measure picker (length, mass, volume, …). Locale-specific preferred unit set (metric, US, UK) and CLDR-localised unit names.
+* **`<.number_input>`** — a locale-formatted decimal or integer input with live, caret-preserving formatting through [AutoNumeric](https://autonumeric.org/) when it is loaded.
 
-Built on top of [`localize`](https://hex.pm/packages/localize) and [`localize_inputs_core`](https://hex.pm/packages/localize_inputs_core). For date / time / datetime inputs install [`localize_datetime_inputs`](https://hex.pm/packages/localize_datetime_inputs) alongside.
+* **`<.unit_input>` and `<.unit_picker>`** — a number paired with a searchable unit-of-measure picker (length, mass, volume, …), with the locale's preferred units (metric, US or UK, following `-u-ms` and `-u-rg`) first and CLDR-localized unit names.
+
+* **Locale digits** — in a locale with digits of its own (`fa`, `ar-EG`, `bn`, `mr`, …) the field shows and accepts those digits, and Latin, Arabic-Indic and Extended Arabic-Indic digits as typed.
+
+* **Form mode and name mode** — every input takes a `Phoenix.HTML.Form` and a field, or a bare `name` and `value` for inputs that belong to no changeset, such as a filter bar.
+
+* **Server-side parsing and validation** — [`Localize.Inputs.Number.Parser`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Parser.html), [`Localize.Inputs.Number.Validator`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Validator.html) and the Ecto bridge [`Localize.Inputs.Number.Changeset`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Changeset.html).
+
+* **Render-safe** — the components never raise on a bad locale, value, bound or category; the page always renders.
+
+## Supported Elixir and OTP versions
+
+`localize_number_inputs` supports **Elixir 1.17** and later on **OTP 26** and later.
 
 ## Installation
 
@@ -15,11 +27,12 @@ def deps do
   [
     {:localize_number_inputs, "~> 0.3"},
 
-    # Activate the HEEx components:
+    # The HEEx components need all three:
     {:phoenix_html, "~> 4.0"},
     {:phoenix_live_view, "~> 1.0"},
+    {:gettext, "~> 1.0"},
 
-    # Activate the Ecto changeset bridge:
+    # The Ecto changeset bridge:
     {:ecto, "~> 3.10"}
   ]
 end
@@ -27,18 +40,32 @@ end
 
 ## Quick start
 
+Import the components in your view module with `import Localize.Inputs.Number.Components`, then:
+
 ```heex
 <.number_input form={@form} field={:quantity} integer={true} min={1} max={999} />
-<.number_input form={@form} field={:rating}   min={0} max={5} decimals={1} />
+<.number_input form={@form} field={:rating} min={0} max={5} decimals={1} />
 
 <.unit_input form={@form} field={:height} category="length" />
 
 <.number_input name="min_price" value={@filters["min_price"]} />
 ```
 
-Every component takes a `Phoenix.HTML.Form` and a field, or a plain `name` and `value` for inputs that belong to no changeset, such as a filter bar.
+A number input submits the text as the user saw it, in their locale. Parse it on the server in the same locale:
 
-Import via `import Localize.Inputs.Number.Components` in your view module. Parse server-side via `Localize.Inputs.Number.Parser.parse_number/2`.
+```elixir
+iex> Localize.Inputs.Number.Parser.parse_number("1.234,56", locale: :de)
+{:ok, Decimal.new("1234.56")}
+
+iex> Localize.Inputs.Number.Parser.parse_number("۱٬۲۳۴٫۵", locale: :fa)
+{:ok, Decimal.new("1234.5")}
+
+iex> {:error, error} = Localize.Inputs.Number.Validator.validate_number(Decimal.new("15"), max: 10)
+iex> error.errors
+[max: "must be at most 10"]
+```
+
+A unit input submits `%{"amount" => "1.5", "unit" => "meter"}`, which `Localize.Inputs.Number.Validator.validate_unit/2` checks against its category.
 
 ## CSS
 
@@ -47,9 +74,9 @@ Import via `import Localize.Inputs.Number.Components` in your view module. Parse
 @import "../../deps/localize_number_inputs/priv/static/localize_number_inputs.css";
 ```
 
-The token set is in `localize_inputs_core`; this package just adds component-specific rules.
+The `--li-*` theme tokens are in `localize_inputs_core`; this package adds the component rules.
 
-## JS
+## JavaScript
 
 ```javascript
 import AutoNumeric from "autonumeric"
@@ -62,12 +89,20 @@ new LiveSocket("/live", Socket, {
 })
 ```
 
-AutoNumeric formats fields in locales that write Latin digits. In a locale with digits of its own, such as `fa`, `ar-EG`, `bn` or `mr`, the hook formats the field itself in those digits, and the server's parser reads them.
+Install AutoNumeric with `npm install autonumeric`. It formats fields in locales that write Latin digits. In a locale with digits of its own the hook formats the field itself in those digits, and the server's parser reads them.
 
 `"localize_number_inputs"` resolves because Phoenix's generated esbuild config puts `deps` on `NODE_PATH`, as it does for `"phoenix_html"`. If your build doesn't, import `"../../deps/localize_number_inputs/priv/static/localize_number_inputs.js"` instead.
 
-Without AutoNumeric loaded the input still works — the server-side parser accepts whatever the user typed on submit. Live formatting and cursor preservation are off in that fallback, except in a locale with digits of its own, which the hook formats without AutoNumeric.
+Without AutoNumeric the input still works: the server-side parser accepts whatever the user typed on submit. Live formatting and caret preservation are off in that fallback, except in a locale with digits of its own, which the hook formats without AutoNumeric.
+
+## Documentation
+
+* **Components** — [`Localize.Inputs.Number.Components`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Components.html) documents every attribute, the hook setup, locale digits and grouping.
+
+* **Changelog** — [CHANGELOG](https://hexdocs.pm/localize_number_inputs/changelog.html).
+
+The full documentation is on [HexDocs](https://hexdocs.pm/localize_number_inputs).
 
 ## License
 
-Apache-2.0.
+Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_number_inputs/blob/v0.3.0/LICENSE.md).

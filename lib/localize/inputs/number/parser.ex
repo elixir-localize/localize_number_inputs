@@ -28,6 +28,10 @@ defmodule Localize.Inputs.Number.Parser do
 
   * `:integer` — when `true`, only integers are accepted.
 
+  * `:number_system` — restricts the digits read to one number
+    system, such as `:latn` or `:arabext`. By default a decimal
+    digit of any system is read.
+
   ### Returns
 
   * `{:ok, Decimal.t()}` (or `{:ok, integer()}` when
@@ -35,8 +39,9 @@ defmodule Localize.Inputs.Number.Parser do
 
   * `{:ok, nil}` for blank input.
 
-  * `{:error, Exception.t() | {module(), String.t()}}` on parse
-    failure.
+  * `{:error, Exception.t()}` when the string is not a number in
+    the locale, the locale is not valid, or the input is not a
+    string.
 
   ### Examples
 
@@ -54,24 +59,24 @@ defmodule Localize.Inputs.Number.Parser do
 
   """
   @spec parse_number(String.t() | nil, Keyword.t()) ::
-          {:ok, Decimal.t() | integer() | nil} | {:error, term()}
+          {:ok, Decimal.t() | integer() | nil} | {:error, Exception.t()}
   def parse_number(string, options \\ [])
-  def parse_number(nil, _options), do: {:ok, nil}
-  def parse_number("", _options), do: {:ok, nil}
+
+  def parse_number(nil, _options) do
+    {:ok, nil}
+  end
+
+  def parse_number("", _options) do
+    {:ok, nil}
+  end
 
   def parse_number(string, options) when is_binary(string) do
-    integer? = Keyword.get(options, :integer, false)
-    parser_options = Keyword.take(options, [:locale, :number_system])
-
     parser_options =
-      if integer?,
-        do: Keyword.put(parser_options, :number, :integer),
-        else: Keyword.put_new(parser_options, :number, :decimal)
+      options
+      |> Keyword.take([:locale, :number_system])
+      |> Keyword.put(:number, number_kind(options))
 
-    case Localize.Number.Parser.parse(normalize(string), parser_options) do
-      {:ok, value} -> {:ok, value}
-      {:error, _} = error -> error
-    end
+    Localize.Number.Parser.parse(normalize(string), parser_options)
   end
 
   # Anything other than nil/binary: reject cleanly. Catches the
@@ -88,27 +93,48 @@ defmodule Localize.Inputs.Number.Parser do
 
   ### Arguments
 
-  * `value` is a `Decimal`, integer, or `nil`.
+  * `value` is a `Decimal`, an integer, a float, or `nil`.
 
   ### Returns
 
-  * A binary in canonical period-decimal form.
+  * A binary in canonical period-decimal form, or
 
-  * `nil` when the input is `nil`.
+  * `nil` when the input is `nil` or not a number.
 
   ### Examples
 
       iex> Localize.Inputs.Number.Parser.to_canonical(Decimal.new("1234.56"))
       "1234.56"
 
+      iex> Localize.Inputs.Number.Parser.to_canonical(1.5)
+      "1.5"
+
       iex> Localize.Inputs.Number.Parser.to_canonical(nil)
       nil
 
   """
-  @spec to_canonical(Decimal.t() | integer() | nil) :: String.t() | nil
-  def to_canonical(nil), do: nil
-  def to_canonical(value) when is_integer(value), do: Integer.to_string(value)
-  def to_canonical(%Decimal{} = value), do: Decimal.to_string(value, :normal)
+  @spec to_canonical(term()) :: String.t() | nil
+  def to_canonical(nil) do
+    nil
+  end
+
+  def to_canonical(value) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  def to_canonical(%Decimal{} = value) do
+    Decimal.to_string(value, :normal)
+  end
+
+  def to_canonical(value) when is_float(value) do
+    value
+    |> Decimal.from_float()
+    |> Decimal.to_string(:normal)
+  end
+
+  def to_canonical(_value) do
+    nil
+  end
 
   @doc false
   # Map pasted dashes to a minus sign and trim. Pure, no locale
@@ -121,6 +147,14 @@ defmodule Localize.Inputs.Number.Parser do
     |> String.replace("\u2014", "-")
     |> String.trim()
     |> strip_accounting_parens()
+  end
+
+  defp number_kind(options) do
+    if Keyword.get(options, :integer, false) do
+      :integer
+    else
+      :decimal
+    end
   end
 
   defp strip_accounting_parens(string) do

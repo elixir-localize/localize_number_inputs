@@ -47,9 +47,9 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
 
     test "renders for every adversarial :decimals" do
-      for dec <- [nil, "", -1, 100, :"", "not-a-number", %{}] do
-        assert_no_raise(fn -> render(:number_input, decimals: dec) end,
-          context: "decimals=#{inspect(dec)}"
+      for decimals <- [nil, "", -1, 100, :"", "not-a-number", %{}] do
+        assert_no_raise(fn -> render(:number_input, decimals: decimals) end,
+          context: "decimals=#{inspect(decimals)}"
         )
       end
     end
@@ -111,15 +111,8 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     test "never raises on adversarial input" do
       for value <- @bad_numbers,
           locale <- @bad_atoms ++ @bad_strings ++ [:en] do
-        try do
-          _ = Parser.parse_number(value, locale: locale)
-        rescue
-          e ->
-            flunk("""
-            Parser.parse_number raised for value=#{inspect(value)} locale=#{inspect(locale)}:
-              #{Exception.format(:error, e, [])}
-            """)
-        end
+        assert {status, _} = Parser.parse_number(value, locale: locale)
+        assert status in [:ok, :error]
       end
     end
   end
@@ -129,15 +122,39 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
       for value <- [nil, Decimal.new(0), 1, 1.5, "5", "garbage"],
           min <- @bad_bounds,
           max <- @bad_bounds do
-        try do
-          _ = Validator.validate_number(value, min: min, max: max)
-        rescue
-          e ->
-            flunk("""
-            Validator.validate_number raised for value=#{inspect(value)} min=#{inspect(min)} max=#{inspect(max)}:
-              #{Exception.format(:error, e, [])}
-            """)
-        end
+        result = Validator.validate_number(value, min: min, max: max)
+        assert result == :ok or match?({:error, %Localize.Inputs.ValidationError{}}, result)
+      end
+    end
+  end
+
+  describe "any attribute" do
+    @bad_values [%{}, [1, 2], {:tuple}, 1.5, :garbage, "garbage"]
+
+    test "number_input renders for adversarial :align, :integer, :js, :placeholder and :id" do
+      for attribute <- [:align, :integer, :js, :placeholder, :id, :class, :input_class],
+          value <- @bad_values do
+        assert_no_raise(fn -> render(:number_input, [{attribute, value}]) end,
+          context: "#{attribute}=#{inspect(value)}"
+        )
+      end
+    end
+
+    test "unit_input renders for adversarial :category, :default_unit, :align and :integer" do
+      for attribute <- [:category, :default_unit, :align, :integer, :id, :picker_class],
+          value <- @bad_values do
+        assert_no_raise(fn -> render(:unit_input, [{attribute, value}]) end,
+          context: "#{attribute}=#{inspect(value)}"
+        )
+      end
+    end
+
+    test "unit_picker renders for adversarial :current, :variant, :category, :id and :name" do
+      for attribute <- [:current, :variant, :category, :id, :name, :input_id, :row_class],
+          value <- @bad_values do
+        assert_no_raise(fn -> render(:unit_picker, [{attribute, value}]) end,
+          context: "#{attribute}=#{inspect(value)}"
+        )
       end
     end
   end
@@ -202,14 +219,9 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     :ok
   end
 
-  defp assert_no_raise(fun, context: ctx) do
-    fun.()
-  rescue
-    e ->
-      flunk("""
-      Component raised an exception under #{ctx}:
-
-        #{Exception.format(:error, e, [])}
-      """)
+  # A raise fails the test with its own stack trace; the context
+  # names the adversarial value in the assertion message otherwise.
+  defp assert_no_raise(fun, context: context) do
+    assert fun.() == :ok, "render did not complete under #{context}"
   end
 end

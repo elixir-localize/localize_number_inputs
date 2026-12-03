@@ -18,6 +18,14 @@
 
 * In a locale with digits of its own (`fa`, `ar-EG`, `ckb`, `bn`, `mr`, …) the `NumberInput` hook shows and accepts those digits, where AutoNumeric switched the field to Latin digits. It also reads Latin, Arabic-Indic and Extended Arabic-Indic digits as typed.
 
+* `Localize.Inputs.Number.Validator.validate_unit/2` checks a bare `Decimal` amount against `:min`, `:max` and `:decimals`, where it read it as a map with no amount and passed it.
+
+* The validators return `{:error, _}` for a `Decimal` NaN (a `:number` entry) and for `validate_unit/2` without `:category`, and `Unit.unit_for_locale/2` for a missing category, where they raised.
+
+* The components no longer raise on a map given as `:placeholder`, `:category`, `:current`, `:integer`, `:variant` or a class attribute, or on an unknown `:align`; the value is dropped.
+
+* The stylesheet no longer resets `--li-accent-fg` and `--li-row-hover` on `:root`, which undid the dark theme under `[data-theme="dark"]`; it uses logical properties throughout.
+
 ## [v0.2.2] — 2026-11-18
 
 ### Added
@@ -36,7 +44,7 @@
 
 * With AutoNumeric loaded, fields show and accept Latin digits only, in every locale, as the docs now state. Since the direction-mark fix that includes `fa`, `ckb`, `sd` and `ps`, where 0.2.1 left a plain input after AutoNumeric threw.
 
-### Bug Fixes
+### Fixed
 
 * The `NumberInput` hook resyncs AutoNumeric after every LiveView update, so a value the server changed or cleared no longer blanks, reverts or comes back when the pointer leaves the field.
 
@@ -66,7 +74,7 @@
 
 * `<.unit_picker>` section headers (**Preferred**, **All units**) render as a filled band with foreground-colour text, so they read as headers rather than as another unit row.
 
-### Bug Fixes
+### Fixed
 
 * `<.unit_picker>` search now hides non-matching rows. `.unit-picker-row { display: grid }` overrode the user-agent `[hidden]` rule, so filtering marked rows hidden while they stayed on screen.
 
@@ -78,7 +86,7 @@
 
 ## [v0.1.2] — 2026-05-17
 
-### Bug Fixes
+### Fixed
 
 * `Localize.Inputs.Number.Parser.parse_number/2` returns `{:error, _}` for non-binary input (atoms, maps, structs, integers) instead of raising `FunctionClauseError`. Previously a `parse_number(42, ...)` from buggy caller code would crash the entire parse pipeline.
 
@@ -92,7 +100,7 @@
 
 ## [v0.1.1] — 2026-05-17
 
-### Bug Fixes
+### Fixed
 
 * `<.number_input>` and `<.unit_input>` no longer raise on an unknown locale. Locale-data lookup now falls back to `:en`, then to an empty struct, instead of crashing the render path on `{:ok, _} = Symbols.number_for_locale(locale)`.
 

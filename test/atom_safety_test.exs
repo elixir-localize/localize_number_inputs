@@ -39,7 +39,7 @@ defmodule Localize.Inputs.Number.AtomSafetyTest do
           Regex.match?(pattern, line),
           do: {rel, line_idx + 1, label, String.trim(line)}
 
-    if violations != [] do
+    if match?([_ | _], violations) do
       lines =
         Enum.map_join(violations, "\n\n", fn {file, lnum, label, src} ->
           "  #{file}:#{lnum}  (#{label})\n    #{src}"

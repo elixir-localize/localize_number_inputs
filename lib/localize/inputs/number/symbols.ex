@@ -119,6 +119,9 @@ defmodule Localize.Inputs.Number.Symbols do
          {:ok, number_system} <- System.number_system_from_locale(language_tag),
          {:ok, symbols} <- resolve_symbols(language_tag, number_system),
          {:ok, digits} <- digits_for(number_system),
+         {:ok, decimal} <- symbol_string(symbols.decimal, language_tag, number_system),
+         {:ok, group} <- symbol_string(symbols.group, language_tag, number_system),
+         {:ok, minus_sign} <- symbol_string(symbols.minus_sign, language_tag, number_system),
          {:ok, grouping} <- Format.default_grouping_for(language_tag) do
       {:ok,
        struct!(__MODULE__,
@@ -126,9 +129,9 @@ defmodule Localize.Inputs.Number.Symbols do
          language_tag: language_tag,
          number_system: number_system,
          digits: digits,
-         decimal: symbol_string(symbols.decimal),
-         group: symbol_string(symbols.group),
-         minus_sign: symbol_string(symbols.minus_sign),
+         decimal: decimal,
+         group: group,
+         minus_sign: minus_sign,
          grouping: grouping.integer
        )}
     end
@@ -186,11 +189,18 @@ defmodule Localize.Inputs.Number.Symbols do
   end
 
   # Number-symbol fields are either a plain binary or a map of
-  # variants keyed by `:standard` / `:accounting` / etc. Every
-  # locale CLDR ships has one of these two shapes (verified
-  # empirically across ~70 locales). If a new shape ever appears
-  # we want a loud `FunctionClauseError` so it surfaces rather
-  # than silently returning garbage from `Map.values/1`.
-  defp symbol_string(value) when is_binary(value), do: value
-  defp symbol_string(%{standard: value}) when is_binary(value), do: value
+  # variants keyed by `:standard` / `:accounting` / etc. Any other
+  # shape is reported as missing symbols rather than raised, since
+  # this runs on the components' render path.
+  defp symbol_string(value, _language_tag, _number_system) when is_binary(value) do
+    {:ok, value}
+  end
+
+  defp symbol_string(%{standard: value}, _language_tag, _number_system) when is_binary(value) do
+    {:ok, value}
+  end
+
+  defp symbol_string(_value, language_tag, number_system) do
+    {:error, no_symbols_error(language_tag, number_system)}
+  end
 end

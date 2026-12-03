@@ -36,7 +36,8 @@ defmodule Localize.Inputs.Number.Validator do
 
   * `{:error, %Localize.Inputs.ValidationError{errors: [{atom(),
     String.t()}]}}` with one entry per failing check, in the
-    order `:required`, `:min`, `:max`, `:decimals`.
+    order `:required`, `:number` (a `Decimal` NaN), `:min`,
+    `:max`, `:decimals`.
     `Localize.Inputs.Number.Changeset.validate_number/3` unpacks the
     entries into per-field changeset errors.
 
@@ -61,11 +62,12 @@ defmodule Localize.Inputs.Number.Validator do
     errors =
       []
       |> check_required(value, options)
+      |> check_not_a_number(value)
       |> check_range(value, options)
       |> check_decimals(value, options)
       |> Enum.reverse()
 
-    if errors == [], do: :ok, else: {:error, ValidationError.exception(errors: errors)}
+    to_result(errors)
   end
 
   @doc """
@@ -78,16 +80,20 @@ defmodule Localize.Inputs.Number.Validator do
 
   ### Arguments
 
-  * `value` — a `%{"amount", "unit"}` map (string or atom keys),
-    a bare numeric value, `nil`, or `""`.
+  * `value` is a `%{"amount" => amount, "unit" => unit}` map
+    (string or atom keys), a bare amount (a `Decimal`, an
+    integer or a string), `nil`, or `""`.
 
   * `options` is a keyword list of options.
 
   ### Options
 
   * `:category` — the unit category as a string (e.g. `"length"`).
-    **Required.** The submitted unit is checked against
-    `Localize.Inputs.Number.Unit.all_unit_names/2`.
+    **Required.** The submitted unit is built with
+    `Localize.Unit.new/2` and its category compared, so
+    SI-prefixed units such as `"millimeter"` are accepted.
+    Without a category a submitted unit is reported as an
+    error.
 
   * `:required` — when `true`, `nil` amount is rejected.
 
@@ -128,33 +134,50 @@ defmodule Localize.Inputs.Number.Validator do
   """
   @spec validate_unit(term(), Keyword.t()) :: :ok | {:error, ValidationError.t()}
   def validate_unit(value, options \\ []) do
-    category = Keyword.fetch!(options, :category)
-
-    {amount, unit} =
-      case value do
-        nil ->
-          {nil, nil}
-
-        "" ->
-          {nil, nil}
-
-        %{} = map ->
-          {Map.get(map, "amount") || Map.get(map, :amount),
-           Map.get(map, "unit") || Map.get(map, :unit)}
-
-        bare ->
-          {bare, nil}
-      end
+    category = Keyword.get(options, :category)
+    {amount, unit} = amount_and_unit(value)
 
     errors =
       []
       |> check_required(amount, options)
+      |> check_not_a_number(amount)
       |> check_range(amount, options)
       |> check_decimals(amount, options)
       |> check_unit(unit, category, options)
       |> Enum.reverse()
 
-    if errors == [], do: :ok, else: {:error, ValidationError.exception(errors: errors)}
+    to_result(errors)
+  end
+
+  defp to_result([]) do
+    :ok
+  end
+
+  defp to_result([_ | _] = errors) do
+    {:error, ValidationError.exception(errors: errors)}
+  end
+
+  # A submitted unit input is a map with "amount" and "unit" keys;
+  # anything else is a bare amount. A `Decimal` is a struct, so it
+  # is matched before the map clause, which would lose its amount.
+  defp amount_and_unit(nil) do
+    {nil, nil}
+  end
+
+  defp amount_and_unit("") do
+    {nil, nil}
+  end
+
+  defp amount_and_unit(%Decimal{} = amount) do
+    {amount, nil}
+  end
+
+  defp amount_and_unit(%{} = map) when not is_struct(map) do
+    {Map.get(map, "amount") || Map.get(map, :amount), Map.get(map, "unit") || Map.get(map, :unit)}
+  end
+
+  defp amount_and_unit(bare) do
+    {bare, nil}
   end
 
   defp check_unit(errors, nil, _category, options) do
@@ -163,6 +186,11 @@ defmodule Localize.Inputs.Number.Validator do
     else
       errors
     end
+  end
+
+  defp check_unit(errors, unit, category, _options)
+       when is_binary(unit) and not is_binary(category) do
+    [{:unit, "#{inspect(unit)} cannot be checked without a unit category"} | errors]
   end
 
   defp check_unit(errors, unit, category, _options) when is_binary(unit) do
@@ -195,7 +223,21 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp check_unit(errors, _, _, _), do: errors
+  defp check_unit(errors, _, _, _) do
+    errors
+  end
+
+  defp check_not_a_number(errors, %Decimal{} = value) do
+    if Decimal.nan?(value) do
+      [{:number, "is not a number"} | errors]
+    else
+      errors
+    end
+  end
+
+  defp check_not_a_number(errors, _value) do
+    errors
+  end
 
   defp check_required(errors, nil, options) do
     if Keyword.get(options, :required, false) do
@@ -205,9 +247,13 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp check_required(errors, _value, _options), do: errors
+  defp check_required(errors, _value, _options) do
+    errors
+  end
 
-  defp check_range(errors, nil, _options), do: errors
+  defp check_range(errors, nil, _options) do
+    errors
+  end
 
   defp check_range(errors, value, options) do
     errors
@@ -215,7 +261,9 @@ defmodule Localize.Inputs.Number.Validator do
     |> maybe_check_max(value, Keyword.get(options, :max))
   end
 
-  defp maybe_check_min(errors, _value, nil), do: errors
+  defp maybe_check_min(errors, _value, nil) do
+    errors
+  end
 
   defp maybe_check_min(errors, value, min) do
     if compare(value, min) == :lt do
@@ -225,7 +273,9 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp maybe_check_max(errors, _value, nil), do: errors
+  defp maybe_check_max(errors, _value, nil) do
+    errors
+  end
 
   defp maybe_check_max(errors, value, max) do
     if compare(value, max) == :gt do
@@ -235,7 +285,9 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp check_decimals(errors, nil, _options), do: errors
+  defp check_decimals(errors, nil, _options) do
+    errors
+  end
 
   defp check_decimals(errors, value, options) do
     case Keyword.get(options, :decimals) do
@@ -251,10 +303,6 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp compare(%Decimal{} = a, %Decimal{} = b), do: Decimal.compare(a, b)
-  defp compare(%Decimal{} = a, b), do: Decimal.compare(a, to_decimal(b))
-  defp compare(a, %Decimal{} = b), do: Decimal.compare(to_decimal(a), b)
-
   defp compare(a, b) when is_integer(a) and is_integer(b) do
     cond do
       a < b -> :lt
@@ -263,9 +311,28 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp compare(a, b), do: Decimal.compare(to_decimal(a), to_decimal(b))
+  defp compare(a, b) do
+    compare_decimals(to_decimal(a), to_decimal(b))
+  end
 
-  defp to_decimal(value) when is_integer(value), do: Decimal.new(value)
+  # NaN has no order, and `Decimal.compare/2` raises for it. A NaN
+  # value is reported by `check_not_a_number/2`; a NaN bound is no
+  # bound.
+  defp compare_decimals(a, b) do
+    if Decimal.nan?(a) or Decimal.nan?(b) do
+      :eq
+    else
+      Decimal.compare(a, b)
+    end
+  end
+
+  defp to_decimal(%Decimal{} = value) do
+    value
+  end
+
+  defp to_decimal(value) when is_integer(value) do
+    Decimal.new(value)
+  end
 
   defp to_decimal(value) when is_binary(value) do
     # `Decimal.new/1` raises on malformed input. Caller bounds
@@ -279,23 +346,44 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp to_decimal(value) when is_float(value), do: Decimal.from_float(value)
-  defp to_decimal(_), do: Decimal.new(0)
-
-  # Render a bound for an error message. `to_string/1` raises
-  # for maps / tuples / structs without `String.Chars`, which
-  # would crash the entire validation pipeline on a typo'd
-  # bound like `max: %{}`. Fall through to `inspect/1` so the
-  # validator always returns cleanly.
-  defp describe(value) do
-    to_string(value)
-  rescue
-    Protocol.UndefinedError -> inspect(value)
+  defp to_decimal(value) when is_float(value) do
+    Decimal.from_float(value)
   end
 
-  defp decimal_places(%Decimal{exp: exp}) when exp < 0, do: -exp
-  defp decimal_places(%Decimal{}), do: 0
-  defp decimal_places(value) when is_integer(value), do: 0
+  defp to_decimal(_) do
+    Decimal.new(0)
+  end
+
+  # Render a bound for an error message. A bound that is not a
+  # number or a string, such as a typo'd `max: %{}`, is shown with
+  # `inspect/1`, so the validator always returns cleanly.
+  defp describe(value) when is_binary(value) do
+    value
+  end
+
+  defp describe(value) when is_number(value) do
+    to_string(value)
+  end
+
+  defp describe(%Decimal{} = value) do
+    Decimal.to_string(value, :normal)
+  end
+
+  defp describe(value) do
+    inspect(value)
+  end
+
+  defp decimal_places(%Decimal{exp: exp}) when exp < 0 do
+    -exp
+  end
+
+  defp decimal_places(%Decimal{}) do
+    0
+  end
+
+  defp decimal_places(value) when is_integer(value) do
+    0
+  end
 
   defp decimal_places(value) when is_binary(value) do
     case String.split(value, ".") do
@@ -304,5 +392,7 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp decimal_places(_), do: 0
+  defp decimal_places(_) do
+    0
+  end
 end

@@ -10,12 +10,12 @@ defmodule Localize.Inputs.Number.Unit do
 
   Categories come from `Localize.Unit.known_categories/0` (e.g.
   `"length"`, `"volume"`, `"mass"`). The preferred-by-system map
-  is a curated table per category — see `@preferred_by_system`
-  — because CLDR's per-region preference data is keyed by *usage*
-  (`:person_height`, `:road`, …) and value magnitude, not by a
-  simple "units that belong to system X" predicate. The curated
-  table covers the common categories; for everything else
-  `preferred_units/2` falls back to the full category list.
+  is a curated table per category, because CLDR's per-region
+  preference data is keyed by *usage* (`:person_height`,
+  `:road`, …) and value magnitude, not by a simple "units that
+  belong to system X" predicate. The curated table covers the
+  common categories; for everything else
+  `preferred_unit_names/2` falls back to the full category list.
 
   Prefixed units (SI prefixes like `decimeter`, `kilo*`, etc.)
   are filtered out by default — see `:include_prefixed`.
@@ -146,7 +146,8 @@ defmodule Localize.Inputs.Number.Unit do
     **Required.**
 
   * `:unit` is a specific unit name to also resolve display data
-    for. Optional.
+    for. Optional; a value that is not a string resolves no
+    display name.
 
   * `:include_prefixed` — when `true`, SI-prefixed unit variants
     (e.g. `decimeter`, `kilogram-square-meter`) are included in
@@ -159,7 +160,8 @@ defmodule Localize.Inputs.Number.Unit do
   * `{:ok, t()}` on success.
 
   * `{:error, Exception.t()}` when the locale can't be parsed
-    (`Localize.InvalidLocaleError`) or the category is unknown.
+    (`Localize.InvalidLocaleError`) or the category is missing or
+    unknown (`ArgumentError`).
 
   ### Examples
 
@@ -179,7 +181,7 @@ defmodule Localize.Inputs.Number.Unit do
   @spec unit_for_locale(LanguageTag.t() | atom() | String.t() | nil, Keyword.t()) ::
           {:ok, t()} | {:error, Exception.t()}
   def unit_for_locale(locale \\ nil, options) do
-    category = Keyword.fetch!(options, :category)
+    category = Keyword.get(options, :category)
     selected = Keyword.get(options, :unit)
     include_prefixed = Keyword.get(options, :include_prefixed, false)
 
@@ -201,7 +203,7 @@ defmodule Localize.Inputs.Number.Unit do
          category: category,
          measurement_system: system,
          unit: selected,
-         unit_display_name: selected && localized_name(selected, language_tag),
+         unit_display_name: selected_display_name(selected, language_tag),
          preferred_units: name_pairs(preferred, language_tag),
          all_units: all_units
        )}
@@ -213,20 +215,46 @@ defmodule Localize.Inputs.Number.Unit do
 
   ### Returns
 
-  * A list of strings such as `["acceleration", "angle", "area", "length", "mass", ...]`.
+  * A list of category strings such as `"acceleration"`,
+    `"length"` and `"mass"`.
+
+  ### Examples
+
+      iex> "length" in Localize.Inputs.Number.Unit.known_categories()
+      true
+
 
   """
   @spec known_categories() :: [String.t()]
-  def known_categories, do: Localize.Unit.known_categories()
+  def known_categories do
+    Localize.Unit.known_categories()
+  end
 
   @doc """
-  Returns the curated preferred-unit names for the given
-  `(category, system)` pair, or the full category list if no
-  curation exists for that pair.
+  Returns the curated preferred-unit names for a category in a
+  measurement system.
+
+  ### Arguments
+
+  * `category` is a category string from `known_categories/0`.
+
+  * `system` is a measurement system: `:metric`, `:us` or `:uk`.
 
   ### Returns
 
-  * A list of unit name strings.
+  * A list of unit name strings, smallest first. A curated
+    category without a list for `system` answers its metric
+    list; a category with no curation answers
+    `all_unit_names(category, false)`, and an unknown category
+    `[]`.
+
+  ### Examples
+
+      iex> Localize.Inputs.Number.Unit.preferred_unit_names("length", :us)
+      ["inch", "foot", "yard", "mile"]
+
+      iex> Localize.Inputs.Number.Unit.preferred_unit_names("length", :metric)
+      ["millimeter", "centimeter", "meter", "kilometer"]
 
   """
   @spec preferred_unit_names(String.t(), atom()) :: [String.t()]
@@ -245,11 +273,25 @@ defmodule Localize.Inputs.Number.Unit do
 
   ### Arguments
 
-  * `category` — a category string from `known_categories/0`.
+  * `category` is a category string from `known_categories/0`.
 
   * `include_prefixed` — when `true`, includes SI-prefixed
     variants (e.g. `decimeter`, `kilogram-square-meter`). The
     default is `false`.
+
+  ### Returns
+
+  * A sorted list of unit name strings, or `[]` for an unknown
+    category.
+
+  ### Examples
+
+      iex> Localize.Inputs.Number.Unit.all_unit_names("mass")
+      ["carat", "dalton", "earth-mass", "fun", "grain", "gram", "ounce", "ounce-troy",
+       "pound", "slug", "solar-mass", "stone", "ton", "tonne"]
+
+      iex> Localize.Inputs.Number.Unit.all_unit_names("nonsense")
+      []
 
   """
   @spec all_unit_names(String.t(), boolean()) :: [String.t()]
@@ -276,6 +318,14 @@ defmodule Localize.Inputs.Number.Unit do
          "unknown unit category #{inspect(category)} — known categories: #{inspect(known_categories())}"
        )}
     end
+  end
+
+  defp selected_display_name(unit, language_tag) when is_binary(unit) do
+    localized_name(unit, language_tag)
+  end
+
+  defp selected_display_name(_unit, _language_tag) do
+    nil
   end
 
   defp name_pairs(unit_names, language_tag) do

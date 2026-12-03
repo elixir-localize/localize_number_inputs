@@ -5,6 +5,7 @@ defmodule Localize.NumberInputsTest do
   doctest Localize.Inputs.Number.Validator
   doctest Localize.Inputs.Number.Symbols
   doctest Localize.Inputs.Number.Unit
+  doctest_file("README.md")
 
   describe "Parser.parse_number/2" do
     test "parses en locale conventions" do
@@ -80,6 +81,47 @@ defmodule Localize.NumberInputsTest do
       assert {:error, %Localize.Inputs.ValidationError{errors: [{:required, _}]}} =
                Localize.Inputs.Number.Validator.validate_number(nil, required: true)
     end
+
+    test "a Decimal NaN is reported, not raised, and a NaN bound is no bound" do
+      assert {:error, %Localize.Inputs.ValidationError{errors: [{:number, "is not a number"}]}} =
+               Localize.Inputs.Number.Validator.validate_number(Decimal.new("NaN"),
+                 min: 1,
+                 max: 3
+               )
+
+      assert :ok =
+               Localize.Inputs.Number.Validator.validate_number(Decimal.new("2"),
+                 max: Decimal.new("NaN")
+               )
+    end
+  end
+
+  describe "Validator.validate_unit/2" do
+    test "a bare Decimal amount is checked against the bounds" do
+      assert {:error, %Localize.Inputs.ValidationError{errors: [{:max, _}]}} =
+               Localize.Inputs.Number.Validator.validate_unit(Decimal.new("15"),
+                 category: "length",
+                 max: 10
+               )
+    end
+
+    test "a missing category is reported for a submitted unit, not raised" do
+      assert {:error, %Localize.Inputs.ValidationError{errors: [{:unit, message}]}} =
+               Localize.Inputs.Number.Validator.validate_unit(
+                 %{"amount" => "1", "unit" => "meter"},
+                 []
+               )
+
+      assert message =~ "category"
+    end
+  end
+
+  describe "Parser.to_canonical/1" do
+    test "takes a float and answers nil for anything that is not a number" do
+      assert Localize.Inputs.Number.Parser.to_canonical(1.5) == "1.5"
+      assert is_nil(Localize.Inputs.Number.Parser.to_canonical(%{}))
+      assert is_nil(Localize.Inputs.Number.Parser.to_canonical("1.5"))
+    end
   end
 
   describe "Symbols.number_for_locale/1" do
@@ -135,6 +177,13 @@ defmodule Localize.NumberInputsTest do
     test "a locale with a world territory is metric" do
       assert {:ok, %{measurement_system: :metric}} =
                Localize.Inputs.Number.Unit.unit_for_locale("eo", category: "length")
+    end
+
+    test "a missing category is an error and a unit that is not a string has no display name" do
+      assert {:error, %ArgumentError{}} = Localize.Inputs.Number.Unit.unit_for_locale(:en, [])
+
+      assert {:ok, %{unit: 5, unit_display_name: nil}} =
+               Localize.Inputs.Number.Unit.unit_for_locale(:en, category: "length", unit: 5)
     end
   end
 end

@@ -1,6 +1,6 @@
 defmodule Localize.Inputs.Number.NoNumberSymbolsError do
   @moduledoc """
-  Raised when a locale's number-symbol data can't be loaded.
+  Returned when a locale's number-symbol data can't be loaded.
 
   Normally only seen when CLDR data is incomplete for an exotic
   locale or when runtime locale download is disabled for a
@@ -20,8 +20,8 @@ defmodule Localize.Inputs.Number.NoNumberSymbolsError do
     "No number symbols available for locale #{inspect(locale)}"
   end
 
-  def message(%__MODULE__{locale: locale, number_system: ns}) do
+  def message(%__MODULE__{locale: locale, number_system: number_system}) do
     "No number symbols available for locale #{inspect(locale)} " <>
-      "and number system #{inspect(ns)}"
+      "and number system #{inspect(number_system)}"
   end
 end

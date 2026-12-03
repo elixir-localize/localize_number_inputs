@@ -2,11 +2,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
      Code.ensure_loaded?(Gettext.Backend) do
   defmodule Localize.Inputs.Number.Components do
     @moduledoc """
-    HEEx components for locale-aware form input.
+    HEEx components for locale-aware number input:
+    `number_input/1`, `unit_input/1` and `unit_picker/1`.
 
-    Today: `number_input/1`. More inputs (percentage, ratio,
-    dimension, …) will land here over time under the same
-    namespace.
+    The module is compiled only when the host application
+    depends on `:phoenix_live_view` and `:gettext`.
 
     ## Setup
 
@@ -84,8 +84,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
       to an empty `%Localize.Inputs.Number.Unit{}`. The picker
       renders no rows rather than 500ing the page.
 
-    * **Blank or non-numeric `value`** — formatted as `""` in
-      the visible input; the hidden ISO carrier stays empty.
+    * **Blank or non-numeric `value`** — a blank value renders
+      blank, and text that does not parse renders as typed, in
+      both cases with no `data-amount`.
       The submit-side parser (`Localize.Inputs.Number.Parser.parse_number/2`)
       returns `{:ok, nil}` for blanks and `{:error, _}` for
       garbage, never raises.
@@ -202,7 +203,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     attr(:rest, :global, include: ~w(disabled readonly required autofocus))
 
     def number_input(assigns) do
-      assigns = assigns |> assign_common() |> assign_number_value()
+      assigns =
+        assigns
+        |> assign_common()
+        |> assign_number_value()
 
       ~H"""
       <div
@@ -215,16 +219,16 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-number-system={@locale_data.number_system}
         data-digits={@locale_data.digits}
         data-minus={@locale_data.minus_sign}
-        data-integer={to_string(@integer)}
+        data-integer={value_attr(@integer)}
         data-decimals={value_attr(@decimals)}
         data-min={value_attr(@min)}
         data-max={value_attr(@max)}
-        phx-hook={if @js, do: "NumberInput"}
+        phx-hook={hook_name(@js)}
         id={"#{@id}-wrapper"}
       >
         <input
           type="text"
-          inputmode={if @integer, do: "numeric", else: "decimal"}
+          inputmode={input_mode(@integer)}
           name={@name}
           id={@id}
           value={@formatted_value}
@@ -253,9 +257,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:name, name)
       |> assign(:id, id)
       |> assign(:value, value)
-      |> assign_new(:placeholder, fn -> nil end)
-      |> assign_new(:class, fn -> nil end)
-      |> assign_new(:input_class, fn -> nil end)
+      |> assign(:placeholder, string_or_nil(assigns[:placeholder]))
+      |> assign(:class, class_value(assigns[:class]))
+      |> assign(:input_class, class_value(assigns[:input_class]))
     end
 
     defp assign_number_value(assigns) do
@@ -280,7 +284,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # as typed with no `data-amount`, so the user can correct it.
     # A value that cannot be formatted renders blank rather than
     # crashing the page, as does any value when not even `:en`
-    # validates (`validated_locale/1` returns `nil`).
+    # validates (`Localize.Inputs.Locale.resolve/1` returns `nil`).
     defp format_value(_value, nil) do
       {"", nil}
     end
@@ -355,23 +359,62 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> Decimal.to_string(:normal)
     end
 
-    defp value_attr(nil), do: nil
-
-    # `to_string/1` raises for maps / tuples / structs
-    # without `String.Chars`. The component is render-path
-    # code so a typo'd attr like `min={%{}}` must NOT crash
-    # the page — drop the attr entirely on un-stringifiable
-    # values (Phoenix omits the attribute when the value
-    # is nil).
-    defp value_attr(value) do
-      to_string(value)
-    rescue
-      Protocol.UndefinedError -> nil
+    # A bound or `:decimals` renders as text. The component is
+    # render-path code, so a typo'd attr like `min={%{}}` must not
+    # crash the page: a value that is not a string, a number, a
+    # `Decimal` or an atom drops the attribute (Phoenix omits an
+    # attribute whose value is `nil`).
+    defp value_attr(value) when is_binary(value) do
+      value
     end
 
-    defp text_align_class(:left), do: "text-left"
-    defp text_align_class(:center), do: "text-center"
-    defp text_align_class(:right), do: "text-right"
+    defp value_attr(value) when is_number(value) do
+      to_string(value)
+    end
+
+    defp value_attr(%Decimal{} = value) do
+      Decimal.to_string(value, :normal)
+    end
+
+    defp value_attr(value) when is_atom(value) and not is_nil(value) do
+      Atom.to_string(value)
+    end
+
+    defp value_attr(_value) do
+      nil
+    end
+
+    defp hook_name(true) do
+      "NumberInput"
+    end
+
+    defp hook_name(_js) do
+      nil
+    end
+
+    defp input_mode(true) do
+      "numeric"
+    end
+
+    defp input_mode(_integer) do
+      "decimal"
+    end
+
+    defp text_align_class(:left) do
+      "text-left"
+    end
+
+    defp text_align_class(:center) do
+      "text-center"
+    end
+
+    defp text_align_class(:right) do
+      "text-right"
+    end
+
+    defp text_align_class(_align) do
+      "text-left"
+    end
 
     # The locale's digit grouping as "first,rest" ("3,2" for
     # 12,34,567), for the hook to choose AutoNumeric's group
@@ -401,7 +444,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
         params[field] = %{"amount" => "1.5", "unit" => "meter"}
 
-    Parse on the server with the locale you already have.
+    Parse on the server with the locale you already have, and
+    check the unit with
+    `Localize.Inputs.Number.Validator.validate_unit/2`.
+
+    ### Arguments
+
+    * `assigns` — see the per-attribute documentation below.
 
     ### Attributes
 
@@ -443,6 +492,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
       includes SI-prefixed variants (e.g. `decimeter`). The
       default is `false` to keep the list manageable.
 
+    * `:picker_class` — extra classes for the unit picker.
+
+    ### Returns
+
+    * A `Phoenix.LiveView.Rendered` struct containing the input
+      and picker markup.
+
     ### Examples
 
         <.unit_input form={@form} field={:height} category="length" />
@@ -480,18 +536,21 @@ if Code.ensure_loaded?(Phoenix.Component) and
     attr(:rest, :global, include: ~w(disabled readonly required autofocus))
 
     def unit_input(assigns) do
-      assigns = assigns |> assign_unit_common() |> assign_unit_value()
+      assigns =
+        assigns
+        |> assign_unit_common()
+        |> assign_unit_value()
 
       ~H"""
       <div
         class={["unit-input-wrapper", @class]}
         id={"#{@id}-wrapper"}
         data-unit-input
-        data-category={@category}
+        data-category={string_or_nil(@category)}
       >
         <input
           type="text"
-          inputmode={if @integer, do: "numeric", else: "decimal"}
+          inputmode={input_mode(@integer)}
           name={@name_base && "#{@name_base}[amount]"}
           id={"#{@id}-amount"}
           value={@formatted_amount}
@@ -508,11 +567,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
           data-number-system={@locale_data.number_system}
           data-digits={@locale_data.digits}
           data-minus={@locale_data.minus_sign}
-          data-integer={to_string(@integer)}
+          data-integer={value_attr(@integer)}
           data-decimals={value_attr(@decimals)}
           data-min={value_attr(@min)}
           data-max={value_attr(@max)}
-          phx-hook={if @js, do: "NumberInput"}
+          phx-hook={hook_name(@js)}
           {@rest}
         />
         <.unit_picker
@@ -540,6 +599,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     `localize-inputs:unit-change` `CustomEvent` so any enclosing
     `unit_input/1` can react.
 
+    ### Arguments
+
+    * `assigns` — see the per-attribute documentation below.
+
     ### Attributes
 
     * `:current` — the currently-selected unit name (string).
@@ -566,8 +629,23 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:variant` — `:auto` (default), `:dropdown`, or `:sheet`.
 
-    * `:id`, `:class`, `:button_class`, `:overlay_class`,
-      `:row_class` — customisation hooks.
+    * `:id` — the picker's id. Give one in a LiveView: without
+      it the picker gets a new id, and its hook remounts, on every
+      render.
+
+    * `:class`, `:button_class`, `:overlay_class`, `:row_class` —
+      extra classes for the picker's parts.
+
+    ### Returns
+
+    * A `Phoenix.LiveView.Rendered` struct containing the picker
+      markup.
+
+    ### Examples
+
+        <.unit_picker form={@form} field={:unit} current="meter" category="length" />
+
+        <.unit_picker name="filter[unit]" current={@unit} category="mass" variant={:sheet} />
 
     """
     attr(:form, Phoenix.HTML.Form, default: nil)
@@ -601,8 +679,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-unit-picker
         data-locale={@unit_data.locale}
         data-current={@current}
-        data-variant={to_string(@variant)}
-        data-category={@category}
+        data-variant={value_attr(@variant)}
+        data-category={string_or_nil(@category)}
         phx-hook="UnitPicker"
       >
         <button
@@ -648,7 +726,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           </div>
           <ul class="unit-picker-list" role="listbox" data-unit-picker-list>
             <%= for {section_label, rows} <- @sections do %>
-              <%= if rows != [] do %>
+              <%= if match?([_ | _], rows) do %>
                 <li class="unit-picker-section" role="presentation">{section_label}</li>
                 <%= for row <- rows do %>
                   <li
@@ -658,7 +736,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
                     data-unit-picker-row
                     data-code={row.code}
                     data-name={row.name}
-                    aria-selected={if row.code == @current, do: "true"}
+                    aria-selected={selected_attr(row.code, @current)}
                   >
                     <span class="unit-picker-row-name">{row.name}</span>
                     <span class="unit-picker-row-code">{row.code}</span>
@@ -694,10 +772,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:name_base, name_base)
       |> assign(:id, id)
       |> assign(:value, value)
-      |> assign_new(:placeholder, fn -> nil end)
-      |> assign_new(:class, fn -> nil end)
-      |> assign_new(:input_class, fn -> nil end)
-      |> assign_new(:picker_class, fn -> nil end)
+      |> assign(:placeholder, string_or_nil(assigns[:placeholder]))
+      |> assign(:class, class_value(assigns[:class]))
+      |> assign(:input_class, class_value(assigns[:input_class]))
+      |> assign(:picker_class, class_value(assigns[:picker_class]))
     end
 
     defp assign_unit_value(assigns) do
@@ -716,8 +794,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
     #   nil/"" — no value
     #   %{"amount" => ..., "unit" => ...} — fully-formed submit
     #   a bare amount (binary/Decimal/integer) — value only
-    defp extract_amount_and_unit(nil), do: {nil, nil}
-    defp extract_amount_and_unit(""), do: {nil, nil}
+    defp extract_amount_and_unit(nil) do
+      {nil, nil}
+    end
+
+    defp extract_amount_and_unit("") do
+      {nil, nil}
+    end
 
     # A `Decimal` is a struct, so it would otherwise match the map
     # clause below and lose its amount.
@@ -731,10 +814,17 @@ if Code.ensure_loaded?(Phoenix.Component) and
       {blank_to_nil(amount), blank_to_nil(unit)}
     end
 
-    defp extract_amount_and_unit(other), do: {other, nil}
+    defp extract_amount_and_unit(other) do
+      {other, nil}
+    end
 
-    defp blank_to_nil(""), do: nil
-    defp blank_to_nil(value), do: value
+    defp blank_to_nil("") do
+      nil
+    end
+
+    defp blank_to_nil(value) do
+      value
+    end
 
     # ── Defensive locale-data wrappers ────────────────────────
 
@@ -782,9 +872,17 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
-    defp default_unit(%Unit{preferred_units: [{name, _} | _]}), do: name
-    defp default_unit(%Unit{all_units: [{name, _} | _]}), do: name
-    defp default_unit(_), do: nil
+    defp default_unit(%Unit{preferred_units: [{name, _} | _]}) do
+      name
+    end
+
+    defp default_unit(%Unit{all_units: [{name, _} | _]}) do
+      name
+    end
+
+    defp default_unit(_) do
+      nil
+    end
 
     defp assign_unit_picker(assigns) do
       language_tag = Localize.Inputs.Locale.resolve(assigns[:locale])
@@ -795,7 +893,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
           include_prefixed: assigns.include_prefixed
         )
 
-      id = assigns[:id] || "unit-picker-#{System.unique_integer([:positive])}"
+      id = picker_id(assigns[:id])
+      current = string_or_nil(assigns[:current])
       {hidden_name, hidden_id} = unit_picker_hidden(assigns, id)
 
       assigns
@@ -804,11 +903,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:id, id)
       |> assign(:hidden_name, hidden_name)
       |> assign(:hidden_id, hidden_id)
-      |> assign(:current_display, unit_picker_display(unit_data, assigns.current))
-      |> assign_new(:class, fn -> nil end)
-      |> assign_new(:button_class, fn -> nil end)
-      |> assign_new(:overlay_class, fn -> nil end)
-      |> assign_new(:row_class, fn -> nil end)
+      |> assign(:current, current)
+      |> assign(:current_display, unit_picker_display(unit_data, current))
+      |> assign(:class, class_value(assigns[:class]))
+      |> assign(:button_class, class_value(assigns[:button_class]))
+      |> assign(:overlay_class, class_value(assigns[:overlay_class]))
+      |> assign(:row_class, class_value(assigns[:row_class]))
     end
 
     defp unit_picker_sections(unit_data) do
@@ -836,25 +936,80 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # 2) a form+field pair (standalone use),
     # 3) nothing — the picker is purely client-side state.
     defp unit_picker_hidden(assigns, id) do
-      case {assigns[:name], assigns[:form], assigns[:field]} do
-        {explicit, _, _} when is_binary(explicit) ->
-          {explicit, assigns[:input_id] || "#{id}-value"}
+      case assigns[:name] do
+        explicit when is_binary(explicit) ->
+          {explicit, hidden_input_id(assigns[:input_id], id)}
 
-        {_, form, field} when not is_nil(form) and not is_nil(field) ->
-          {Phoenix.HTML.Form.input_name(form, field), "#{id}-value"}
+        _other ->
+          form_hidden_name(assigns, id)
+      end
+    end
 
-        _ ->
-          {nil, nil}
+    defp form_hidden_name(%{form: %Phoenix.HTML.Form{}, field: field} = assigns, id)
+         when not is_nil(field) do
+      case Localize.Inputs.Field.resolve(Map.take(assigns, [:form, :field])) do
+        %{name: name} when is_binary(name) -> {name, "#{id}-value"}
+        _other -> {nil, nil}
+      end
+    end
+
+    defp form_hidden_name(_assigns, _id) do
+      {nil, nil}
+    end
+
+    defp hidden_input_id(input_id, id) do
+      if is_binary(input_id) do
+        input_id
+      else
+        "#{id}-value"
+      end
+    end
+
+    # A stable id keeps the `UnitPicker` hook mounted across renders;
+    # without one the picker gets a fresh id on every render.
+    defp picker_id(id) when is_binary(id) and id != "" do
+      id
+    end
+
+    defp picker_id(_id) do
+      "unit-picker-#{System.unique_integer([:positive])}"
+    end
+
+    defp string_or_nil(value) when is_binary(value) do
+      value
+    end
+
+    defp string_or_nil(_value) do
+      nil
+    end
+
+    # A class attribute is a string or a list of strings (and `nil`
+    # or `false` for a condition that did not hold); anything else
+    # is dropped rather than raised by the HTML encoder.
+    defp class_value(value) when is_binary(value) do
+      value
+    end
+
+    defp class_value(value) when is_list(value) do
+      Enum.filter(value, &is_binary/1)
+    end
+
+    defp class_value(_value) do
+      nil
+    end
+
+    defp selected_attr(code, current) do
+      if code == current do
+        "true"
       end
     end
 
     defp unit_picker_display(unit_data, current) do
-      case Enum.find(
-             unit_data.preferred_units ++ unit_data.all_units,
-             fn {name, _} -> name == current end
-           ) do
-        {_, display} -> display
-        _ -> current
+      units = unit_data.preferred_units ++ unit_data.all_units
+
+      case Enum.find(units, fn {name, _display} -> name == current end) do
+        {_name, display} -> display
+        nil -> current
       end
     end
   end
