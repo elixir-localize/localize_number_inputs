@@ -43,7 +43,7 @@ defmodule Localize.Inputs.Number.Validator do
 
   * `{:error, %Localize.Inputs.ValidationError{errors: [{atom(),
     String.t()}]}}` with one entry per failing check, in the
-    order `:required`, `:number` (a `Decimal` NaN or a value that
+    order `:required`, `:number` (NaN, an infinity or a value that
     is not a number, which is not checked further), `:min`,
     `:max`, `:decimals`.
     `Localize.Inputs.Number.Changeset.validate_number/3` unpacks the
@@ -356,28 +356,24 @@ defmodule Localize.Inputs.Number.Validator do
     inspect(unit, limit: 5, printable_limit: 60)
   end
 
-  defp check_not_a_number(errors, %Decimal{} = value) do
-    if Decimal.nan?(value) do
-      [{:number, "is not a number"} | errors]
-    else
-      errors
-    end
-  end
-
-  defp check_not_a_number(errors, _value) do
-    errors
-  end
-
   # A value that is not a number, such as text that is not a
   # canonical number or a binary that is not valid UTF-8, fails as
   # not a number. Before, it was compared as zero, so it passed
-  # `:max` and failed `:min` with a misleading message.
+  # `:max` and failed `:min` with a misleading message. An infinity
+  # fails as not finite, as the parsers refuse it and Ecto's
+  # `:decimal` cast raises on it; before, it passed unless a bound
+  # caught it. Neither is checked against the bounds.
   defp check_number(errors, value, options) do
     case number_value(value) do
+      {:ok, %Decimal{coef: :NaN}} ->
+        [{:number, "is not a number"} | errors]
+
+      {:ok, %Decimal{coef: :inf}} ->
+        [{:number, "is not a finite number"} | errors]
+
       {:ok, number} ->
         errors
         |> check_required(number, options)
-        |> check_not_a_number(number)
         |> check_range(number, options)
         |> check_decimals(number, options)
 
@@ -494,8 +490,7 @@ defmodule Localize.Inputs.Number.Validator do
   end
 
   # NaN has no order, and `Decimal.compare/2` raises for it. A NaN
-  # value is reported by `check_not_a_number/2`; a NaN bound is no
-  # bound.
+  # value is reported by `check_number/3`; a NaN bound is no bound.
   defp compare_decimals(a, b) do
     if Decimal.nan?(a) or Decimal.nan?(b) do
       :eq

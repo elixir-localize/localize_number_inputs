@@ -355,6 +355,36 @@ defmodule Localize.NumberInputsTest do
                Localize.Inputs.Number.Validator.validate_number("", required: true)
     end
 
+    # An infinity passed every validator unless a bound caught it,
+    # though the parsers refuse it and Ecto's `:decimal` cast raises.
+    test "an infinity is not a finite number, and is not checked against the bounds" do
+      validator = Localize.Inputs.Number.Validator
+      values = ~w(Infinity -Infinity +Infinity inf -inf INF infinity)
+      values = values ++ [Decimal.new("Infinity"), Decimal.new("-Infinity")]
+
+      expected =
+        {:error, %Localize.Inputs.ValidationError{errors: [number: "is not a finite number"]}}
+
+      for value <- values do
+        assert validator.validate_number(value) == expected, inspect(value)
+        assert validator.validate_number(value, min: 0, max: 10) == expected, inspect(value)
+        assert validator.validate_percent(value, max: 100) == expected, inspect(value)
+
+        assert validator.validate_unit(%{"amount" => value, "unit" => "meter"},
+                 category: "length"
+               ) ==
+                 expected,
+               inspect(value)
+      end
+
+      changeset =
+        {%{}, %{quantity: :string}}
+        |> Ecto.Changeset.cast(%{"quantity" => "Infinity"}, [:quantity])
+        |> Localize.Inputs.Number.Changeset.validate_number(:quantity)
+
+      assert changeset.errors == [quantity: {"is not a finite number", [validation: :number]}]
+    end
+
     test "a float's fraction digits are checked" do
       assert {:error, %Localize.Inputs.ValidationError{errors: [decimals: _]}} =
                Localize.Inputs.Number.Validator.validate_number(1.25, decimals: 1)

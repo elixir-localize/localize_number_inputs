@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **Validators accept infinity** — `validate_number("Infinity")` and an infinite `Decimal` return `:ok`, unlike the parsers.
-
 * [ ] **Blank input inconsistent** — `parse_number("  ")` is an error while `parse_percent("  ")` is `{:ok, nil}`; a blank required value reports `:number`.
 
 * [ ] **`unit_picker` renders invalid UTF-8** — `current` is not passed through `String.replace_invalid/1`, so LiveView's diff encoder raises.
@@ -31,6 +29,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **Lumen fails its own category** — Localize lists lumen under `"luminous-flux"` but `unit_category/1` says `"luminous-intensity"`; reported to the Localize session (shared notes `localize-unit-categories.md`). Remove the `upstream` exclusion in the picker sweep test once fixed.
 
 ## Done
+
+* [x] **Validators accept infinity** — an infinite value is a `:number` error, "is not a finite number", and skips the bound checks. 2026-12-09, v0.4.0.
 
 * [x] **Non-string unit passes `validate_unit`** — a non-string unit is `"… is not a unit name"`, a blank one is missing, and a long one is cut in the message. 2026-12-09, v0.4.0.
 
