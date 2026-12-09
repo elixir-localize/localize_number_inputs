@@ -133,6 +133,21 @@ defmodule Localize.NumberInputsTest do
       end
     end
 
+    test "reads a full-width or small minus sign, and a minus after the number, as negative" do
+      for text <- ["\uFF0D1.234,5", "\uFE631.234,5", "1.234,5-", "1.234,5\uFF0D"] do
+        assert {:ok, decimal} = Localize.Inputs.Number.Parser.parse_number(text, locale: :de)
+        assert Decimal.equal?(decimal, Decimal.new("-1234.5")), inspect(text)
+      end
+    end
+
+    test "refuses a fraction in an integer field, rather than read 12.5 as 125" do
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Inputs.Number.Parser.parse_number("12.5", integer: true)
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Inputs.Number.Parser.parse_number("۱۲٫۵", locale: :fa, integer: true)
+    end
+
     test "refuses a group separator where the locale does not group, rather than misread it" do
       for {text, locale} <- [
             {"12.50", :de},

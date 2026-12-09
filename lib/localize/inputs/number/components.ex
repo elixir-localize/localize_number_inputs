@@ -51,7 +51,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
     keyboard, and writes them in the locale's script. In a locale
     that writes Latin digits AutoNumeric formats the field as
     before. Neither stops the user typing a value outside `:min`
-    and `:max`, or changes it: the validator reports it.
+    and `:max`, or changes it: the validator reports it. A paste
+    is never rounded or cut either: `12.5` pasted into an integer
+    field, or `1.239` into one with two decimals, is shown and
+    submitted as pasted, for the parser or the validator to
+    report. A minus sign anywhere in the field, including a
+    full-width one or one after the number, makes it negative.
 
     The submitted text is in the locale's digits, which
     `Localize.Inputs.Number.Parser.parse_number/2` reads back with

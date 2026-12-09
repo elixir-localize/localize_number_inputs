@@ -8,8 +8,6 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). The Localize working tree also adds `milligram` to `mass`, which the `Unit.all_unit_names/2` doctest will need.
 
-* [ ] **Native-digit hook edge cases** — typing before the minus sign drops it, an integer field keeps digits after a decimal separator (check AutoNumeric pastes too), and full-width minus signs are not recognised.
-
 * [ ] **Smaller render defects** — `Decimal` 0E+5 renders `data-amount="000000"`, a step below JS precision passes validation, and a missing `category` raises `KeyError`.
 
 * [ ] **Documentation** — `include_prefixed` promises units it does not add, the `1e7000` example cannot be built, the bound-typo moduledoc claim is wrong, `:all_units` sort is misdescribed, `FormatterOptionsError` missing from the CHANGELOG, dead JS code.
@@ -21,6 +19,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **Lumen fails its own category** — Localize lists lumen under `"luminous-flux"` but `unit_category/1` says `"luminous-intensity"`; reported to the Localize session (shared notes `localize-unit-categories.md`). Remove the `upstream` exclusion in the picker sweep test once fixed.
 
 ## Done
+
+* [x] **Native-digit hook edge cases** — a minus anywhere (full-width, small, trailing) is negative in both paths; pastes are never rounded or cut (AutoNumeric widened to the paste, sync never narrows below the held value). 2026-12-09, v0.4.0.
 
 * [x] **Unit picker focus and Enter** — outside click or Tab closes without refocusing, Enter in the search chooses the first match, the trigger toggles, listeners are released on every close and on destroy, keys only while open. 2026-12-09, v0.4.0.
 

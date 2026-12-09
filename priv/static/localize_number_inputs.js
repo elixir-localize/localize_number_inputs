@@ -207,7 +207,15 @@ function buildAutoNumericOptions(data, amount) {
 const TYPED_DIGITS = [LATIN_DIGITS, "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
   "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9"];
 
-const MINUS_SIGNS = /^[-\u2212\u2013\u2014]/;
+// The minus signs a user may type or paste: hyphen-minus, the
+// minus sign, en and em dashes, and the small and full-width
+// hyphen-minus that East Asian input methods write.
+const MINUS_SIGNS = /[-\u2212\u2013\u2014\ufe63\uff0d]/;
+const MINUS_SIGNS_ALL = /[-\u2212\u2013\u2014\ufe63\uff0d]/g;
+
+// The most fraction digits a field is widened to for a paste, as many
+// as `Parser.to_canonical/1` writes.
+const MAX_PASTED_DECIMALS = 6144;
 
 function usesOwnDigits(data) {
   return data.digits !== LATIN_DIGITS;
@@ -247,14 +255,20 @@ function groupDigits(integer, grouping) {
 // sign, and move `caret` so the same number of digits (and the
 // decimal separator) stand before it. Characters that are no
 // part of a number are dropped. Returns `{ value, caret }`.
-function formatOwnDigits(value, caret, data) {
+//
+// A minus sign anywhere makes the number negative, so a digit typed
+// in front of the sign keeps it. A keystroke (`typed`) is held to the
+// field's decimals, as AutoNumeric holds it, and a decimal separator
+// typed in an integer field is ignored. Anything else, such as a
+// paste, is never cut: `12.5` pasted into an integer field stays
+// `12.5` for the server to report, where it read 125.
+function formatOwnDigits(value, caret, data, typed = true) {
   const values = digitValues(data);
   const decimals = decimalSeparators(data);
   const maxFraction = data.integer ? 0 : (data.decimals ?? 6);
   const bare = value.replace(DIRECTION_MARKS, "").trim();
   const minus = autoNumericMinus(data.minus);
-  const negative =
-    MINUS_SIGNS.test(bare) || bare.startsWith(minus) || /^\(.*\)$/.test(bare);
+  const negative = MINUS_SIGNS.test(bare) || bare.includes(minus) || /^\(.*\)$/.test(bare);
 
   let integer = "";
   let fraction = "";
@@ -268,7 +282,8 @@ function formatOwnDigits(value, caret, data) {
     const counts = offset < caret;
     offset += char.length;
     const isDigit = values.has(char);
-    const isDecimal = !hasDecimal && maxFraction > 0 && decimals.includes(char);
+    const isDecimal =
+      !hasDecimal && (maxFraction > 0 || !typed) && decimals.includes(char);
     if (!isDigit && !isDecimal) return;
 
     if (isDecimal) {
@@ -277,11 +292,18 @@ function formatOwnDigits(value, caret, data) {
     } else if (!hasDecimal) {
       integer += values.get(char);
       if (counts) significant += 1;
-    } else if (fraction.length < maxFraction) {
+    } else if (!typed || fraction.length < maxFraction) {
       fraction += values.get(char);
       if (counts) significant += 1;
     }
   });
+
+  // An integer field keeps a decimal separator only with digits after
+  // it, which the server then reports.
+  if (data.integer && hasDecimal && fraction === "") {
+    hasDecimal = false;
+    significant = Math.min(significant, integer.length);
+  }
 
   // Leading zeros go, and the dropped digits stop counting
   // before the caret.
@@ -328,7 +350,8 @@ function startOwnDigits(hook) {
     // amount's own fraction digits, so editing never truncates it.
     const configured = hook.data.decimals ?? (hook.data.integer ? 0 : 6);
     const decimals = Math.max(configured, amountDecimals(input.dataset.amount));
-    const result = formatOwnDigits(input.value, caret, { ...hook.data, decimals });
+    const typed = event.inputType === "insertText";
+    const result = formatOwnDigits(input.value, caret, { ...hook.data, decimals }, typed);
     if (result.value === input.value) return;
     input.value = result.value;
     if (document.activeElement === input) input.setSelectionRange(result.caret, result.caret);
@@ -408,17 +431,60 @@ function withoutPercentSign(text, sign) {
   return cleaned === bare ? text : cleaned.trim();
 }
 
-// AutoNumeric drops a minus sign it does not use and reads an
-// amount in parentheses as positive, so "\u221245", "\u201345" and
-// "(45)" would paste as 45. Text for AutoNumeric has every minus
-// sign a user may paste, and the parentheses, written as the
-// field's own minus. Rewriting text this function wrote changes
-// nothing.
+// AutoNumeric drops a minus sign it does not use or that follows the
+// number, and reads an amount in parentheses as positive, so
+// "\u221245", "\uff0d45", "45-" and "(45)" would paste as 45, though
+// the server reads each as -45. Text for AutoNumeric has every minus
+// sign a user may paste, and the parentheses, written as the field's
+// own minus, before the number. Rewriting text this function wrote
+// changes nothing.
 function forAutoNumeric(text, minus) {
-  return text
+  const signed = text
     .trim()
-    .replace(/[-\u2212\u2013\u2014]/g, minus)
+    .replace(MINUS_SIGNS_ALL, minus)
     .replace(/^\(\s*(.*?)\s*\)$/, minus + "$1");
+  if (signed.startsWith(minus) || !signed.endsWith(minus)) return signed;
+  return minus + signed.slice(0, -minus.length).trim();
+}
+
+// The fraction digits of pasted text: the digits after its one
+// decimal separator.
+function pastedDecimals(text, decimal) {
+  const parts = text.split(decimal);
+  if (parts.length !== 2) return 0;
+  return (parts[1].match(/[0-9]/g) || []).length;
+}
+
+// AutoNumeric rounds a paste to the field's decimals: "12.5" pasted
+// into an integer field became 13 and "1.239" with two decimals 1.24.
+// The field is widened to the paste, so the number pasted is the
+// number shown and submitted, and the server reports one that has
+// too many decimals. A paste wider than the field can be widened
+// to is left as text for the server. Returns whether AutoNumeric
+// still formats the field.
+function fitPastedDecimals(hook, text, settings) {
+  const needed = pastedDecimals(text, settings.decimalCharacter);
+  if (needed <= Number(settings.decimalPlaces)) return true;
+  if (needed <= MAX_PASTED_DECIMALS) {
+    const widened = {
+      decimalPlaces: needed,
+      decimalPlacesShownOnFocus: needed,
+      decimalPlacesShownOnBlur: needed,
+    };
+    try {
+      hook.an.update(widened);
+      hook.options = { ...hook.options, ...widened };
+      return true;
+    } catch (error) {
+      failAutoNumeric(hook, error);
+      return false;
+    }
+  }
+  const value = hook.input.value;
+  stopAutoNumeric(hook);
+  hook.input.value = value;
+  usePlainInput(hook);
+  return false;
 }
 
 // AutoNumeric drops the decimal alternative from pasted text, so `12.5`
@@ -452,12 +518,18 @@ function watchPaste(hook) {
     const figure = hook.data.percent ? withoutPercentSign(text, hook.data.percent) : text;
 
     if (hook.an) {
-      const { decimalCharacter, decimalCharacterAlternative } = hook.an.getSettings();
+      const settings = hook.an.getSettings();
       const cleaned = withDecimalAlternative(
         forAutoNumeric(figure, autoNumericMinus(hook.data.minus)),
-        decimalCharacter,
-        decimalCharacterAlternative,
+        settings.decimalCharacter,
+        settings.decimalCharacterAlternative,
       );
+      if (!fitPastedDecimals(hook, cleaned, settings)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        insertPaste(hook.input, figure);
+        return;
+      }
       if (cleaned === text || typeof DataTransfer !== "function") return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -574,8 +646,14 @@ function syncAutoNumeric(hook) {
     return;
   }
 
+  // The decimals are never narrowed below those of the number the
+  // field holds, since AutoNumeric rounds it to them at once: a paste
+  // of 12.5 into an integer field, which the server sends back with
+  // no amount, became 13 before the field could step aside.
   const amount = hook.input.dataset.amount;
-  const options = buildAutoNumericOptions(hook.data, amount);
+  const held = hook.an.getNumericString();
+  const widest = amountDecimals(held) > amountDecimals(amount) ? held : amount;
+  const options = buildAutoNumericOptions(hook.data, widest);
   if (JSON.stringify(options) !== JSON.stringify(hook.options)) {
     try {
       hook.an.update(options);

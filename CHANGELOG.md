@@ -20,6 +20,10 @@
 
 ### Fixed
 
+* The hook no longer rounds a paste to the field's decimals (AutoNumeric showed `12.5` pasted into an integer field as 13) or reads it in a field with its own digits as `125`; it is kept for the server to report.
+
+* The hook reads a full-width or small minus sign (`－`, `﹣`), a minus after the number, and in a field with its own digits a digit typed before the minus sign, as negative.
+
 * `UnitPicker` no longer takes focus from a field clicked outside it or submits the form on Enter in its search box. A second trigger click closes it instead of leaking listeners.
 
 * In a locale whose number system is algorithmic (`en-u-nu-roman`, `zh-u-nu-hant`, `zh-u-nu-traditio`), the inputs write and the parsers read Latin digits with the locale's `:latn` symbols, where they rendered `−VII` or words that could not be parsed back.
