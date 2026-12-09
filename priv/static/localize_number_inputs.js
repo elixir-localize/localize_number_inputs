@@ -502,14 +502,18 @@ function syncAutoNumeric(hook) {
     return;
   }
 
-  if (!AutoNumericCtor || hook.failed) return;
+  if (!AutoNumericCtor) return;
 
   // LiveView leaves a focused input's value alone, so the user's
   // typing stays authoritative until they leave the field.
   const focused = document.activeElement === hook.input;
 
+  // A plain input: start AutoNumeric once the user has left the
+  // field, unless it would be given the options and amount it last
+  // rejected. A patch that brings other options or another amount
+  // (one back inside `data-min` / `data-max`) starts it again.
   if (!hook.an) {
-    if (!focused) startAutoNumeric(hook);
+    if (!focused && startKey(hook) !== hook.failedKey) startAutoNumeric(hook);
     return;
   }
 
@@ -648,9 +652,17 @@ function failAutoNumeric(hook, error) {
   disableAutoNumeric(hook, error);
 }
 
+// What AutoNumeric would be started with: its options and the
+// server's amount. A field AutoNumeric rejected is not started
+// again until a patch changes one of them.
+function startKey(hook) {
+  const amount = hook.input.dataset.amount;
+  return JSON.stringify([buildAutoNumericOptions(hook.data, amount), amount ?? null]);
+}
+
 function disableAutoNumeric(hook, error) {
   hook.an = null;
-  hook.failed = true;
+  hook.failedKey = startKey(hook);
   console.warn(
     "NumberInput: AutoNumeric rejected the options or value for locale " +
       `${hook.data.locale}; live formatting is off for this field.`,
@@ -709,7 +721,7 @@ function startField(hook) {
   stopAutoNumeric(hook);
   stopOwnDigits(hook);
   stopPlainInput(hook);
-  hook.failed = false;
+  hook.failedKey = null;
 
   if (usesOwnDigits(hook.data)) {
     startOwnDigits(hook);
