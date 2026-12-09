@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **Huge-exponent bound raises** — `value_attr/1` writes a `Decimal` `min`/`max` without `representable?`, so `min={Decimal.new(1, 1, 7000)}` raises; float bounds render in exponent form AutoNumeric rejects.
-
 * [ ] **Tests pinned to Localize 1.13.0 error text** — the NaN tests assert `expected: "a finite number"`, which fails on Localize 1.13.1; match the exception and value only.
 
 * [ ] **Dialyzer error** — the last clause of `Validator.decimal_places/1` can never match.
@@ -37,6 +35,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; check `json_polyfill` resolution from the built package on OTP 26.
 
 ## Done
+
+* [x] **Huge-exponent bound raises** — bounds and `:decimals` render through `Parser.to_canonical/1` (plain form, dropped past 6144 digits); the validator's message falls back to scientific form. 2026-12-09, v0.4.0.
 
 * [x] **`min` blocks typing** — AutoNumeric gets bounds it ignores (`overrideMinMaxLimits: "ignore"`, minimum negative), so nothing typed is refused or changed; `empty_input_behavior` loses `:min` and `:max`. 2026-12-09, v0.4.0.
 

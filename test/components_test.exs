@@ -338,6 +338,47 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     end
   end
 
+  describe "bounds and decimals attributes" do
+    # A number of more than 6144 digits in plain form raised in
+    # `Decimal.to_string/2`, and a float bound rendered as `1.0e20`.
+    test "a bound is written in plain form, or dropped when it cannot be" do
+      cases = [
+        {Decimal.new(1, 1, 7000), nil},
+        {Decimal.new(-1, 1, 7000), nil},
+        {Decimal.new(1, 1, -7000), nil},
+        {Decimal.new(1, 1, 1_000_000_000), nil},
+        {Decimal.new("NaN"), nil},
+        {Decimal.new("Infinity"), nil},
+        {Integer.pow(10, 7000), nil},
+        {1.0e20, "100000000000000000000"},
+        {1.0e-7, "0.0000001"},
+        {12.5, "12.5"},
+        {Decimal.new("1E+3"), "1000"},
+        {18, "18"}
+      ]
+
+      for {bound, expected} <- cases, key <- [:min, :max, :decimals] do
+        attrs = %{key => bound}
+
+        for {html, element, class} <- [
+              {number_input_html("5", "en", attrs), "div", "number-input-wrapper"},
+              {percent_input_html(Decimal.new("0.5"), "en", attrs), "div",
+               "percent-input-wrapper"},
+              {unit_input_html("5", "en", attrs), "input", "data-locale-input"}
+            ] do
+          wrapper = tag_with_class(html, element, class)
+          attribute = "data-#{key}"
+
+          if is_nil(expected) do
+            refute wrapper =~ attribute <> "=", "#{inspect(bound)} #{key}"
+          else
+            assert wrapper =~ ~s(#{attribute}="#{expected}"), "#{inspect(bound)} #{key}"
+          end
+        end
+      end
+    end
+  end
+
   describe ":formatter_options" do
     test "renders no data-formatter-options without them" do
       refute number_input_html(Decimal.new("1.5"), "da") =~ "data-formatter-options"

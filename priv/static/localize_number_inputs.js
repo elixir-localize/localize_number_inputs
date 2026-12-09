@@ -496,9 +496,9 @@ function startAutoNumeric(hook) {
     if (amount !== undefined) hook.an.set(amount);
     hook.options = options;
   } catch (error) {
-    // AutoNumeric throws on options it cannot use, and on an
-    // amount outside `data-min` / `data-max`. Keep the server's
-    // text rather than leave the field blank.
+    // AutoNumeric throws on options it cannot use, such as a group
+    // separator of more than one character. Keep the server's text
+    // rather than leave the field blank.
     stopAutoNumeric(hook);
     input.value = serverValue;
     disableAutoNumeric(hook, error);
@@ -549,7 +549,7 @@ function syncAutoNumeric(hook) {
   // A plain input: start AutoNumeric once the user has left the
   // field, unless it would be given the options and amount it last
   // rejected. A patch that brings other options or another amount
-  // (one back inside `data-min` / `data-max`) starts it again.
+  // starts it again.
   if (!hook.an) {
     if (!focused && startKey(hook) !== hook.failedKey) startAutoNumeric(hook);
     return;

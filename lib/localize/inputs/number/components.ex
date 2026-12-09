@@ -646,17 +646,21 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # render-path code, so a typo'd attr like `min={%{}}` must not
     # crash the page: a value that is not a string, a number, a
     # `Decimal` or an atom drops the attribute (Phoenix omits an
-    # attribute whose value is `nil`).
+    # attribute whose value is `nil`). A number is written in plain
+    # form, as `data-amount` is: a float as `100000000000000000000`,
+    # not `1.0e20`, and a number of more than 6144 digits (on which
+    # `Decimal.to_string/2` raised) or one that is not finite drops
+    # the attribute.
     defp value_attr(value) when is_binary(value) do
       value
     end
 
     defp value_attr(value) when is_number(value) do
-      to_string(value)
+      Localize.Inputs.Number.Parser.to_canonical(value)
     end
 
     defp value_attr(%Decimal{} = value) do
-      Decimal.to_string(value, :normal)
+      Localize.Inputs.Number.Parser.to_canonical(value)
     end
 
     defp value_attr(value) when is_atom(value) and not is_nil(value) do

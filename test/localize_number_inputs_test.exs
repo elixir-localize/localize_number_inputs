@@ -355,6 +355,37 @@ defmodule Localize.NumberInputsTest do
       assert {:error, %Localize.Inputs.ValidationError{errors: [decimals: _]}} =
                Localize.Inputs.Number.Validator.validate_number(1.25, decimals: 1)
     end
+
+    # The message wrote a bound with `Decimal.to_string(bound, :normal)`,
+    # which raised for one of more than 6144 digits, and a float bound
+    # as `1.0e20`.
+    test "a bound in the error message is written in plain or scientific form" do
+      validator = Localize.Inputs.Number.Validator
+
+      assert {:error, %{errors: [min: "must be at least 1E+7000"]}} =
+               validator.validate_number(Decimal.new(5), min: Decimal.new(1, 1, 7000))
+
+      assert {:error, %{errors: [max: "must be at most 1E-1000000000"]}} =
+               validator.validate_number(Decimal.new(5), max: Decimal.new(1, 1, -1_000_000_000))
+
+      assert {:error, %{errors: [min: "must be at least 1E+7000"]}} =
+               validator.validate_percent(Decimal.new("0.05"), min: Decimal.new(1, 1, 7000))
+
+      assert {:error, %{errors: [min: "must be at least 100000000000000000000"]}} =
+               validator.validate_number(Decimal.new(5), min: 1.0e20)
+
+      assert {:error, %{errors: [max: "must be at most 0.0000001"]}} =
+               validator.validate_number(Decimal.new(5), max: 1.0e-7)
+
+      changeset =
+        {%{}, %{quantity: :decimal}}
+        |> Ecto.Changeset.cast(%{"quantity" => "5"}, [:quantity])
+        |> Localize.Inputs.Number.Changeset.validate_number(:quantity,
+          min: Decimal.new(1, 1, 7000)
+        )
+
+      assert changeset.errors == [quantity: {"must be at least 1E+7000", [validation: :min]}]
+    end
   end
 
   describe "Changeset.validate_number/3" do

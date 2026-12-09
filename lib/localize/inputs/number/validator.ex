@@ -515,17 +515,24 @@ defmodule Localize.Inputs.Number.Validator do
 
   # Render a bound for an error message. A bound that is not a
   # number or a string, such as a typo'd `max: %{}`, is shown with
-  # `inspect/1`, so the validator always returns cleanly.
+  # `inspect/1`, so the validator always returns cleanly. A number is
+  # written in plain form (a float as `100000000000000000000`, not
+  # `1.0e20`), and a `Decimal` too long for it, on which
+  # `Decimal.to_string/2` raised, in scientific form.
   defp describe(value) when is_binary(value) do
     value
   end
 
-  defp describe(value) when is_number(value) do
-    to_string(value)
+  defp describe(value) when is_integer(value) do
+    Integer.to_string(value)
+  end
+
+  defp describe(value) when is_float(value) do
+    Localize.Inputs.Number.Parser.to_canonical(value)
   end
 
   defp describe(%Decimal{} = value) do
-    Decimal.to_string(value, :normal)
+    Localize.Inputs.Number.Parser.to_canonical(value) || Decimal.to_string(value, :scientific)
   end
 
   defp describe(value) do
