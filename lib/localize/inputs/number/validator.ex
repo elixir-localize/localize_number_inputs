@@ -553,10 +553,6 @@ defmodule Localize.Inputs.Number.Validator do
     0
   end
 
-  defp decimal_places(_) do
-    0
-  end
-
   # The trailing zeros are counted on the coefficient's digits, in one
   # pass, rather than by dividing a huge coefficient once per zero.
   defp significant_places(0, _places) do

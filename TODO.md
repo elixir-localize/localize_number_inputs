@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **Dialyzer error** — the last clause of `Validator.decimal_places/1` can never match.
-
 * [ ] **Duration units the validator rejects** — the duration picker offers `month` and `year`, which `validate_unit` rejects as year-duration units.
 
 * [ ] **Non-string unit passes `validate_unit`** — `unit: :kilogram` or `5` returns `:ok`, even with `required: true`; a blank unit fails an optional input.
@@ -33,6 +31,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; check `json_polyfill` resolution from the built package on OTP 26.
 
 ## Done
+
+* [x] **Dialyzer error** — removed the unreachable catch-all of `Validator.decimal_places/1` (`number_value/1` gives only `nil`, a `Decimal` or an integer); dialyzer 0 errors. 2026-12-09.
 
 * [x] **Tests pinned to Localize 1.13.0 error text** — the NaN and infinity tests match the exception and the value, and cover `∞`; they pass on 1.13.0 and 1.13.1. 2026-12-09.
 
