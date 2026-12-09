@@ -2,6 +2,10 @@
 
 ## [v0.4.0] — 2026-12-09
 
+### Breaking changes
+
+* A `"duration"` unit picker offers second to week; month, quarter, year, decade and century are `"year-duration"`, as CLDR files them, since every submitted month or year failed `validate_unit/2`. `Unit.known_categories/0` lists the categories units have, so `"voltage"` is accepted and `"electric"`, which listed no units, is not.
+
 ### Added
 
 * `percent_input/1` — the user types the figure and the field shows the locale's CLDR percent sign before or after it (`45 %`, `%45`, `۴۵٪`). The value is the fraction: `Parser.parse_percent/2` reads `"45"` back as `Decimal.new("0.45")`, exactly.

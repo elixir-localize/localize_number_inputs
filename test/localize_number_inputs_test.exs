@@ -547,5 +547,66 @@ defmodule Localize.NumberInputsTest do
       assert {:ok, %{unit: 5, unit_display_name: nil}} =
                Localize.Inputs.Number.Unit.unit_for_locale(:en, category: "length", unit: 5)
     end
+
+    # A "duration" picker offered month and year, which CLDR files as
+    # "year-duration", so every submit of one failed `validate_unit/2`.
+    test "every unit a picker offers passes validate_unit with the picker's category" do
+      unit = Localize.Inputs.Number.Unit
+
+      # Localize lists lumen under "luminous-flux" while its
+      # `unit_category/1` says "luminous-intensity"; reported upstream.
+      upstream = [{"luminous-flux", "lumen"}]
+
+      offered =
+        for category <- unit.known_categories(),
+            units <- [
+              unit.all_unit_names(category, true),
+              unit.preferred_unit_names(category, :metric),
+              unit.preferred_unit_names(category, :us),
+              unit.preferred_unit_names(category, :uk)
+            ],
+            name <- units,
+            uniq: true do
+          {category, name}
+        end
+
+      rejected =
+        Enum.reject(offered, fn {category, name} ->
+          :ok ==
+            Localize.Inputs.Number.Validator.validate_unit(%{"amount" => "1", "unit" => name},
+              category: category
+            )
+        end)
+
+      assert rejected -- upstream == []
+    end
+
+    test "month and year are year-duration units, and second to week duration units" do
+      unit = Localize.Inputs.Number.Unit
+
+      assert {:ok, %{preferred_units: duration}} =
+               unit.unit_for_locale(:en, category: "duration")
+
+      assert Enum.map(duration, &elem(&1, 0)) == ~w(second minute hour day week)
+
+      assert {:ok, %{preferred_units: years}} =
+               unit.unit_for_locale(:en, category: "year-duration")
+
+      assert Enum.map(years, &elem(&1, 0)) == ~w(month quarter year decade century)
+
+      assert :ok ==
+               Localize.Inputs.Number.Validator.validate_unit(
+                 %{"amount" => "3", "unit" => "month"},
+                 category: "year-duration"
+               )
+    end
+
+    test "every category has units to pick" do
+      for category <- Localize.Inputs.Number.Unit.known_categories() do
+        assert {:ok, %{all_units: [_ | _]}} =
+                 Localize.Inputs.Number.Unit.unit_for_locale(:en, category: category),
+               category
+      end
+    end
   end
 end

@@ -8,8 +8,13 @@ defmodule Localize.Inputs.Number.Unit do
   known units in the category. Unit display names are localized
   via `Localize.Unit.display_name/2`.
 
-  Categories come from `Localize.Unit.known_categories/0` (e.g.
-  `"length"`, `"volume"`, `"mass"`). The preferred-by-system map
+  Categories are CLDR's unit quantities, the categories
+  `Localize.Unit.unit_category/1` reports and
+  `Localize.Inputs.Number.Validator.validate_unit/2` checks (e.g.
+  `"length"`, `"volume"`, `"mass"`). Units of one category convert
+  to one another, so second to week are `"duration"` and month,
+  quarter, year, decade and century, which have no fixed length,
+  are `"year-duration"`. The preferred-by-system map
   is a curated table per category, because CLDR's per-region
   preference data is keyed by *usage* (`:person_height`,
   `:road`, …) and value magnitude, not by a simple "units that
@@ -107,10 +112,19 @@ defmodule Localize.Inputs.Number.Unit do
       us: ~w(fahrenheit celsius kelvin),
       uk: ~w(celsius fahrenheit kelvin)
     },
+    # Month and year are not "duration" units in CLDR: they have no
+    # fixed length, so they are a category of their own that does
+    # not convert to seconds, and a "duration" picker that offered
+    # them failed `Validator.validate_unit/2` on every submit.
     "duration" => %{
-      metric: ~w(second minute hour day week month year),
-      us: ~w(second minute hour day week month year),
-      uk: ~w(second minute hour day week month year)
+      metric: ~w(second minute hour day week),
+      us: ~w(second minute hour day week),
+      uk: ~w(second minute hour day week)
+    },
+    "year-duration" => %{
+      metric: ~w(month quarter year decade century),
+      us: ~w(month quarter year decade century),
+      uk: ~w(month quarter year decade century)
     },
     "speed" => %{
       metric: ~w(meter-per-second kilometer-per-hour),
@@ -142,8 +156,7 @@ defmodule Localize.Inputs.Number.Unit do
   ### Options
 
   * `:category` is a unit category string from
-    `Localize.Unit.known_categories/0` (e.g. `"length"`).
-    **Required.**
+    `known_categories/0` (e.g. `"length"`). **Required.**
 
   * `:unit` is a specific unit name to also resolve display data
     for. Optional; a value that is not a string resolves no
@@ -218,23 +231,33 @@ defmodule Localize.Inputs.Number.Unit do
   end
 
   @doc """
-  Returns the list of unit categories known to CLDR.
+  Returns the unit categories a picker can show.
+
+  These are the categories of `Localize.Unit.known_units_by_category/0`,
+  the ones `Localize.Unit.unit_category/1` reports for a unit, so
+  every unit a picker lists passes
+  `Localize.Inputs.Number.Validator.validate_unit/2` with the
+  picker's category.
 
   ### Returns
 
-  * A list of category strings such as `"acceleration"`,
-    `"length"` and `"mass"`.
+  * A sorted list of category strings such as `"acceleration"`,
+    `"length"` and `"year-duration"`.
 
   ### Examples
 
       iex> "length" in Localize.Inputs.Number.Unit.known_categories()
       true
 
+      iex> "year-duration" in Localize.Inputs.Number.Unit.known_categories()
+      true
 
   """
   @spec known_categories() :: [String.t()]
   def known_categories do
-    Localize.Unit.known_categories()
+    Localize.Unit.known_units_by_category()
+    |> Map.keys()
+    |> Enum.sort()
   end
 
   @doc """

@@ -761,7 +761,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:category` — the unit category as a string (e.g.
       `"length"`). **Required.** See
-      `Localize.Inputs.Number.Unit.known_categories/0`.
+      `Localize.Inputs.Number.Unit.known_categories/0`; month and
+      year are `"year-duration"`, not `"duration"`.
 
     * `:default_unit` — the unit selected by default. If `nil`,
       the first preferred unit for the locale is selected.
