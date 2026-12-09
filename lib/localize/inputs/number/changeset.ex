@@ -50,7 +50,8 @@ if Code.ensure_loaded?(Ecto.Changeset) do
 
     * `:max` — maximum allowed value.
 
-    * `:decimals` — maximum number of fractional digits.
+    * `:decimals` — maximum number of fractional digits. Trailing
+      zeros are not counted, so `"1.50"` has one.
 
     ### Returns
 
@@ -104,7 +105,8 @@ if Code.ensure_loaded?(Ecto.Changeset) do
     * `:max` — maximum allowed percent figure.
 
     * `:decimals` — maximum number of fractional digits of the
-      percent figure.
+      percent figure. Trailing zeros are not counted, so `"45.000"`
+      has none.
 
     ### Returns
 

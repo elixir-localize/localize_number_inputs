@@ -33,7 +33,8 @@ defmodule Localize.Inputs.Number.Validator do
 
   * `:max` — maximum allowed value.
 
-  * `:decimals` — maximum number of fractional digits.
+  * `:decimals` — maximum number of fractional digits. Trailing
+    zeros are not counted, so `"1.50"` has one.
 
   ### Returns
 
@@ -102,7 +103,8 @@ defmodule Localize.Inputs.Number.Validator do
   * `:max` — maximum allowed percent figure.
 
   * `:decimals` — maximum number of fractional digits of the
-    percent figure.
+    percent figure. Trailing zeros are not counted, so `"45.000"`
+    has none.
 
   ### Returns
 
@@ -517,8 +519,10 @@ defmodule Localize.Inputs.Number.Validator do
     inspect(value)
   end
 
-  defp decimal_places(%Decimal{exp: exp}) when exp < 0 do
-    -exp
+  # Trailing zeros are not counted: "45.000000", as AutoNumeric's
+  # `allow_decimal_padding` submits 45, has no fractional digits.
+  defp decimal_places(%Decimal{coef: coef, exp: exp}) when is_integer(coef) and exp < 0 do
+    significant_places(coef, -exp)
   end
 
   defp decimal_places(%Decimal{}) do
@@ -531,5 +535,17 @@ defmodule Localize.Inputs.Number.Validator do
 
   defp decimal_places(_) do
     0
+  end
+
+  defp significant_places(0, _places) do
+    0
+  end
+
+  defp significant_places(coef, places) when places > 0 and rem(coef, 10) == 0 do
+    significant_places(div(coef, 10), places - 1)
+  end
+
+  defp significant_places(_coef, places) do
+    places
   end
 end

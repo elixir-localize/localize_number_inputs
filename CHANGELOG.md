@@ -20,6 +20,8 @@
 
 * `Parser.parse_number/2` and `parse_percent/2` return `Localize.InvalidValueError` for `"NaN"`, `"inf"` and `"Infinity"`, which reached Ecto as a `Decimal` its cast raises on. The inputs show such text as typed, and a NaN or infinite `Decimal` value blank.
 
+* `:decimals` in the validators and `Changeset.validate_number/3` and `validate_percent/3` no longer counts trailing zeros, so `"45.000000"`, as AutoNumeric's `allow_decimal_padding` submits it, passes `decimals: 2`.
+
 * The validators and `Changeset.validate_number/3` and `validate_percent/3` report a value that is not a number as `:number`, where they compared it as zero and could pass it.
 
 * A field formatted by AutoNumeric can now be removed, or switched to a locale with digits of its own, after LiveView has patched its form; before, AutoNumeric threw and stayed attached.

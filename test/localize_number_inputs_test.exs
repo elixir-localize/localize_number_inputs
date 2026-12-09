@@ -142,6 +142,18 @@ defmodule Localize.NumberInputsTest do
   end
 
   describe "Validator.validate_percent/2" do
+    test "a figure padded with trailing zeros passes :decimals" do
+      {:ok, fraction} = Localize.Inputs.Number.Parser.parse_percent("45.000000", locale: :en)
+      assert :ok == Localize.Inputs.Number.Validator.validate_percent(fraction, decimals: 2)
+      assert :ok == Localize.Inputs.Number.Validator.validate_percent(fraction, decimals: 0)
+
+      {:ok, fraction} = Localize.Inputs.Number.Parser.parse_percent("12,500 %", locale: :de)
+      assert :ok == Localize.Inputs.Number.Validator.validate_percent(fraction, decimals: 1)
+
+      assert {:error, %Localize.Inputs.ValidationError{errors: [decimals: _]}} =
+               Localize.Inputs.Number.Validator.validate_percent(fraction, decimals: 0)
+    end
+
     test "checks the bounds and decimals as percent figures" do
       assert :ok = Localize.Inputs.Number.Validator.validate_percent(Decimal.new("1"), max: 100)
 
@@ -186,6 +198,27 @@ defmodule Localize.NumberInputsTest do
     test "rejects excessive decimals" do
       assert {:error, %Localize.Inputs.ValidationError{errors: [{:decimals, _}]}} =
                Localize.Inputs.Number.Validator.validate_number(Decimal.new("1.234"), decimals: 2)
+    end
+
+    test "trailing zeros are not counted as fractional digits" do
+      for value <- [
+            Decimal.new("1.50"),
+            Decimal.new("1.5000000"),
+            "1.50",
+            "2.000",
+            Decimal.new("0.00")
+          ] do
+        assert :ok == Localize.Inputs.Number.Validator.validate_number(value, decimals: 1),
+               inspect(value)
+      end
+
+      assert :ok == Localize.Inputs.Number.Validator.validate_number("45.000000", decimals: 0)
+
+      for value <- [Decimal.new("1.250"), "1.2500", Decimal.new("0.050")] do
+        assert {:error, %Localize.Inputs.ValidationError{errors: [decimals: _]}} =
+                 Localize.Inputs.Number.Validator.validate_number(value, decimals: 1),
+               inspect(value)
+      end
     end
 
     test "accepts nil unless required" do
@@ -249,6 +282,17 @@ defmodule Localize.NumberInputsTest do
   end
 
   describe "Changeset.validate_percent/3" do
+    test "a padded figure passes :decimals" do
+      {:ok, fraction} = Localize.Inputs.Number.Parser.parse_percent("45.000000", locale: :en)
+
+      changeset =
+        {%{}, %{rate: :decimal}}
+        |> Ecto.Changeset.cast(%{"rate" => fraction}, [:rate])
+        |> Localize.Inputs.Number.Changeset.validate_percent(:rate, decimals: 2)
+
+      assert changeset.valid?
+    end
+
     test "a field holding text that is not a number makes the changeset invalid" do
       changeset =
         {%{}, %{rate: :string}}
