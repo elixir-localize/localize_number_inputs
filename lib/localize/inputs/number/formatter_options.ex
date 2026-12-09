@@ -30,10 +30,12 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   * `:decimal_character_alternative` — a key that types the locale's
     decimal separator, as a one-character string, or `nil` or
     `false` for none. The character is a punctuation mark or a
-    symbol other than a dash, `+` or `−`: a letter, digit, space,
-    combining mark or invisible character is not accepted, since
-    AutoNumeric also reads it as the decimal separator in pasted
-    text (with `"e"`, a pasted `"1e5"` reads as 1.5). The default
+    symbol other than a dash, `+`, `−`, a parenthesis or a percent
+    sign: a letter, digit, space, combining mark or invisible
+    character is not accepted, since AutoNumeric also reads it as
+    the decimal separator in pasted text (with `"e"`, a pasted
+    `"1e5"` reads as 1.5), and a pasted dash, `+`, `−` or `(45)` is
+    read as a sign and a pasted percent sign is dropped. The default
     is `","` where the decimal separator is `"."`, and `"."`
     everywhere else, unless that character is the locale's group
     separator: in `en` and `de` there is none, so a typed `1,000` or
@@ -149,7 +151,7 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   @options %{
     decimal_character_alternative:
       {"decimalCharacterAlternative", :character,
-       "a punctuation mark or symbol that is not a dash or a sign, nil or false"},
+       "a punctuation mark or symbol that is not a dash, sign, parenthesis or percent sign, nil or false"},
     allow_decimal_padding:
       {"allowDecimalPadding", :padding, "true, false, :floats or a positive integer up to 6144"},
     always_allow_decimal_character: {"alwaysAllowDecimalCharacter", :boolean, "a boolean"},
@@ -396,13 +398,16 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   # A decimal-separator alternative is one punctuation mark or symbol.
   # AutoNumeric also splits pasted text on it, so a letter, digit,
   # space, combining mark or invisible character would change the
-  # number pasted, and a dash or sign would read as a sign (pasted
-  # dashes are minus signs). The pattern is written inline: a compiled
+  # number pasted. The hook rewrites some characters in a paste before
+  # AutoNumeric sees the alternative: dashes and a wrapping `(…)` become
+  # the minus sign, and a percent field drops `%`, `٪`, `﹪` and `％`
+  # (every CLDR percent sign is `%` or `٪`), so none of those can be the
+  # alternative either. The patterns are written inline: a compiled
   # regex cannot be stored in a module attribute on OTP 28 and later.
   defp character?(value) do
     String.valid?(value) and match?([_], String.codepoints(value)) and
       Regex.match?(~r/^[\p{P}\p{S}]$/u, value) and
-      not Regex.match?(~r/^[\p{Pd}+\x{2212}]$/u, value)
+      not Regex.match?(~r/^[\p{Pd}+\x{2212}()%\x{066A}\x{FE6A}\x{FF05}]$/u, value)
   end
 
   defp encode_entries([]) do
