@@ -126,7 +126,7 @@ The hook configures AutoNumeric from the locale and the component's attributes. 
 />
 ```
 
-Here the `.` key no longer types the decimal separator in a locale that writes `1.234,50`, and `1` is shown as `1,00` when the field loses focus. The decimal and group separators, the grouping, the minus sign, the number of decimals and the bounds always come from the locale and the `:decimals`, `:integer`, `:min` and `:max` attributes, so the server reads the number back as it wrote it.
+Here the `.` key no longer types the decimal separator in a locale such as `fr` that writes `1 234,50`, and `1` is shown as `1,00` when the field loses focus. The decimal and group separators, the grouping, the minus sign, the number of decimals and the bounds always come from the locale and the `:decimals`, `:integer`, `:min` and `:max` attributes, so the server reads the number back as it wrote it.
 
 AutoNumeric writes warnings about its settings to the browser console, one each time a field starts while decimal padding is off, which is the default. Pass `show_warnings: false` to turn them off, for example in production. The hook's own warnings, such as a locale AutoNumeric cannot format, still appear:
 

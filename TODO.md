@@ -2,7 +2,49 @@
 
 Work on the locale-aware number and unit inputs. Items 32 and 33 come from the Mishka CMS review in `~/Development/localize/mishka-gaps.md`.
 
+## Open
+
+Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
+
+* [ ] **Server parser reads a mistyped decimal as grouping** — `Parser.parse_number("12.50", locale: :de)` returns 1250 and `:grouping` is dropped; parse strictly so text reaching the server without the hook is read as typed.
+
+* [ ] **Floats changed on render** — `number_input` and `unit_input` give Localize a float, which loses digits (`123456789.12345679` shows `…1234568`); format the `Decimal` that `data-amount` already uses.
+
+* [ ] **`min` blocks typing** — AutoNumeric refuses intermediate values outside `data-min`/`data-max` (`min=18` refuses typing 25), and a field with no `:max` caps at 10^13; let the server validate bounds.
+
+* [ ] **Huge-exponent bound raises** — `value_attr/1` writes a `Decimal` `min`/`max` without `representable?`, so `min={Decimal.new(1, 1, 7000)}` raises; float bounds render in exponent form AutoNumeric rejects.
+
+* [ ] **Tests pinned to Localize 1.13.0 error text** — the NaN tests assert `expected: "a finite number"`, which fails on Localize 1.13.1; match the exception and value only.
+
+* [ ] **Dialyzer error** — the last clause of `Validator.decimal_places/1` can never match.
+
+* [ ] **Duration units the validator rejects** — the duration picker offers `month` and `year`, which `validate_unit` rejects as year-duration units.
+
+* [ ] **Non-string unit passes `validate_unit`** — `unit: :kilogram` or `5` returns `:ok`, even with `required: true`; a blank unit fails an optional input.
+
+* [ ] **Validators accept infinity** — `validate_number("Infinity")` and an infinite `Decimal` return `:ok`, unlike the parsers.
+
+* [ ] **Blank input inconsistent** — `parse_number("  ")` is an error while `parse_percent("  ")` is `{:ok, nil}`; a blank required value reports `:number`.
+
+* [ ] **`unit_picker` renders invalid UTF-8** — `current` is not passed through `String.replace_invalid/1`, so LiveView's diff encoder raises.
+
+* [ ] **Native, traditional and finance locales** — a negative value in a `-u-nu-native`/`-traditio`/`-finance` locale raises and `en-u-nu-finance` renders blank; fixed in Localize 1.13.1, needs regression tests and the requirement raised.
+
+* [ ] **Algorithmic number systems** — `en-u-nu-roman` and `zh-u-nu-hant` render text (`−VII`) the parser cannot read back; render such locales in Latin digits.
+
+* [ ] **Unit picker focus and Enter** — an outside click moves focus to the trigger and Enter in the search box submits the form; a trigger click while open leaks listeners.
+
+* [ ] **Native-digit hook edge cases** — typing before the minus sign drops it, an integer field keeps digits after a decimal separator, and full-width minus signs are not recognised.
+
+* [ ] **Smaller render defects** — `Decimal` 0E+5 renders `data-amount="000000"`, a step below JS precision passes validation, and a missing `category` raises `KeyError`.
+
+* [ ] **Documentation** — `include_prefixed` promises units it does not add, the `1e7000` example cannot be built, the bound-typo moduledoc claim is wrong, `:all_units` sort is misdescribed, `FormatterOptionsError` missing from the CHANGELOG, dead JS code.
+
+* [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; check `json_polyfill` resolution from the built package on OTP 26.
+
 ## Done
+
+* [x] **Typed group separator divides the number** — the alternative decimal key is unset where it is the group separator, and a pasted alternative is read as a typed one. 2026-12-09, v0.4.0.
 
 * [x] **AutoNumeric teardown after a LiveView patch** — the hook keeps AutoNumeric's form marks across patches, so a field can be removed or switch to a locale with its own digits. 2026-12-09, v0.4.0.
 

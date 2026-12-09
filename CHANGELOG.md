@@ -16,6 +16,8 @@
 
 ### Fixed
 
+* The hook no longer reads a typed group separator as the decimal separator (in `en` a typed `1,000` was stored as 1), and reads a pasted decimal alternative as a typed one (`12.5` pasted in `fr` was 125).
+
 * The parsers and `number_input/1`, `percent_input/1` and `unit_input/1` no longer raise on a binary that is not valid UTF-8: the parsers return `Localize.InvalidValueError`, and the components show the invalid bytes as U+FFFD.
 
 * `Parser.parse_number/2` and `parse_percent/2` return `Localize.InvalidValueError` for `"NaN"`, `"inf"` and `"Infinity"`, which reached Ecto as a `Decimal` its cast raises on. The inputs show such text as typed, and a NaN or infinite `Decimal` value blank.

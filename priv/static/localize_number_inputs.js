@@ -135,14 +135,22 @@ function readFormatterOptions(json) {
   return options;
 }
 
+// The other of "." and "," types the decimal separator, unless it is the
+// locale's group separator: in en and de it is, and a typed `1,000` or
+// `1.000` would otherwise be read as 1.
+function decimalAlternative(data) {
+  const alternative = data.decimal === "." ? "," : ".";
+  return alternative === data.group ? null : alternative;
+}
+
 function buildAutoNumericOptions(data, amount) {
   const configured = data.decimals ?? (data.integer ? 0 : 6);
   const decimals = Math.max(configured, amountDecimals(amount));
 
-  return {
+  const options = {
     decimalCharacter: data.decimal,
     digitGroupSeparator: data.group,
-    decimalCharacterAlternative: data.decimal === "." ? "," : ".",
+    decimalCharacterAlternative: decimalAlternative(data),
     negativeSignCharacter: autoNumericMinus(data.minus),
     decimalPlaces: decimals,
     decimalPlacesShownOnFocus: decimals,
@@ -157,6 +165,13 @@ function buildAutoNumericOptions(data, amount) {
     digitalGroupSpacing: autoNumericGroupSpacing(data.grouping),
     ...data.formatterOptions,
   };
+
+  // A caller's alternative may not be the group separator either.
+  if (options.decimalCharacterAlternative === options.digitGroupSeparator) {
+    options.decimalCharacterAlternative = null;
+  }
+
+  return options;
 }
 
 // ── Locale digits ───────────────────────────────────────────
@@ -382,6 +397,19 @@ function forAutoNumeric(text, minus) {
     .replace(/^\(\s*(.*?)\s*\)$/, minus + "$1");
 }
 
+// AutoNumeric drops the decimal alternative from pasted text, so `12.5`
+// pasted into a fr field read as 125. A single alternative with no
+// decimal separator is the decimal separator, as when it is typed; more
+// than one, or one beside the decimal separator, groups digits in
+// another convention and is dropped.
+function withDecimalAlternative(text, decimal, alternative) {
+  if (!alternative || alternative === decimal) return text;
+  const parts = text.split(alternative);
+  if (parts.length === 1) return text;
+  if (parts.length === 2 && !text.includes(decimal)) return parts.join(decimal);
+  return parts.join("");
+}
+
 // Paste cleanup that must run before the field's formatter reads
 // the paste. A percent field holds the figure and shows the sign
 // beside it, so pasting "45%" or "%45" puts 45 in it. A field
@@ -400,7 +428,12 @@ function watchPaste(hook) {
     const figure = hook.data.percent ? withoutPercentSign(text, hook.data.percent) : text;
 
     if (hook.an) {
-      const cleaned = forAutoNumeric(figure, autoNumericMinus(hook.data.minus));
+      const { decimalCharacter, decimalCharacterAlternative } = hook.an.getSettings();
+      const cleaned = withDecimalAlternative(
+        forAutoNumeric(figure, autoNumericMinus(hook.data.minus)),
+        decimalCharacter,
+        decimalCharacterAlternative,
+      );
       if (cleaned === text || typeof DataTransfer !== "function") return;
       event.preventDefault();
       event.stopImmediatePropagation();

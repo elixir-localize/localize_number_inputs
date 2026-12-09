@@ -35,7 +35,12 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     AutoNumeric also reads it as the decimal separator in pasted
     text (with `"e"`, a pasted `"1e5"` reads as 1.5). The default
     is `","` where the decimal separator is `"."`, and `"."`
-    everywhere else.
+    everywhere else, unless that character is the locale's group
+    separator: in `en` and `de` there is none, so a typed `1,000` or
+    `1.000` is a thousand. An alternative equal to the group
+    separator is ignored. In pasted text one alternative and no
+    decimal separator is the decimal separator; otherwise the
+    alternative groups digits and is dropped.
 
   * `:allow_decimal_padding` — `true` pads the decimals to the
     field's decimal places (with `decimals={2}`, `1` is shown as
