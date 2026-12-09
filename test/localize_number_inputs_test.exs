@@ -11,7 +11,11 @@ defmodule Localize.NumberInputsTest do
 
   # The words Decimal reads as NaN and the infinities, which
   # Localize 1.13.0 accepts with `number: :decimal` in any locale.
-  @non_finite ~w(NaN nan -NaN Infinity -Infinity inf -inf INF infinity)
+  # Localize 1.13.0 read some of these as a non-finite Decimal, which
+  # the parsers refuse themselves; Localize 1.13.1 refuses them all.
+  # The `:expected` text differs, so only the exception and the value
+  # are matched.
+  @non_finite ~w(NaN nan -NaN Infinity -Infinity inf -inf INF infinity ∞ -∞ +∞)
 
   describe "Parser.parse_number/2" do
     test "parses en locale conventions" do
@@ -63,7 +67,7 @@ defmodule Localize.NumberInputsTest do
 
     test "NaN and Infinity are a Localize.InvalidValueError" do
       for text <- @non_finite, locale <- [:en, :de, :fa] do
-        assert {:error, %Localize.InvalidValueError{value: ^text, expected: "a finite number"}} =
+        assert {:error, %Localize.InvalidValueError{value: ^text}} =
                  Localize.Inputs.Number.Parser.parse_number(text, locale: locale),
                "#{locale} #{inspect(text)}"
       end
@@ -206,8 +210,8 @@ defmodule Localize.NumberInputsTest do
     end
 
     test "NaN and Infinity are a Localize.InvalidValueError" do
-      for text <- @non_finite ++ ["NaN%", "inf %"], locale <- [:en, :de, :fa] do
-        assert {:error, %Localize.InvalidValueError{value: ^text, expected: "a finite number"}} =
+      for text <- @non_finite ++ ["NaN%", "inf %", "∞ %", "-∞%"], locale <- [:en, :de, :fa] do
+        assert {:error, %Localize.InvalidValueError{value: ^text}} =
                  Localize.Inputs.Number.Parser.parse_percent(text, locale: locale),
                "#{locale} #{inspect(text)}"
       end
