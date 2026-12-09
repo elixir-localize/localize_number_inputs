@@ -20,6 +20,8 @@
 
 ### Fixed
 
+* `UnitPicker` no longer takes focus from a field clicked outside it or submits the form on Enter in its search box. A second trigger click closes it instead of leaking listeners.
+
 * In a locale whose number system is algorithmic (`en-u-nu-roman`, `zh-u-nu-hant`, `zh-u-nu-traditio`), the inputs write and the parsers read Latin digits with the locale's `:latn` symbols, where they rendered `−VII` or words that could not be parsed back.
 
 * `unit_picker/1` and `unit_input/1` replace invalid UTF-8 in `current`, `default_unit`, `placeholder` and `category`, so a unit taken from the request (`?unit=%FF`) no longer crashes LiveView's render.

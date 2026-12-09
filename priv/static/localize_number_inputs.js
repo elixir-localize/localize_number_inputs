@@ -809,9 +809,16 @@ export const UnitPicker = {
 
     this.variant = this.el.dataset.variant || "auto";
 
+    // A click on the trigger toggles the picker. Opening it again while
+    // open added a second set of resize and scroll listeners and lost
+    // the first.
     this.onTriggerClick = (e) => {
       e.preventDefault();
-      this.open();
+      if (this.isOpen()) {
+        this.close();
+      } else {
+        this.open();
+      }
     };
     this.onCloseClick = () => this.close();
     this.onSearchInput = () => this.filter();
@@ -826,8 +833,15 @@ export const UnitPicker = {
       this.selectCode(row.dataset.code, row.dataset.name);
     };
     this.onKeydown = (e) => this.handleKeydown(e);
+    // A click or a Tab outside the picker closes it and leaves focus
+    // where the user put it: refocusing the trigger took focus from
+    // the field just clicked.
     this.onDocClick = (e) => {
-      if (!this.el.contains(e.target)) this.close();
+      if (!this.el.contains(e.target)) this.close({ refocus: false });
+    };
+    this.onFocusOut = (e) => {
+      const next = e.relatedTarget;
+      if (this.isOpen() && next && !this.el.contains(next)) this.close({ refocus: false });
     };
 
     this.trigger.addEventListener("click", this.onTriggerClick);
@@ -835,6 +849,7 @@ export const UnitPicker = {
     this.search.addEventListener("input", this.onSearchInput);
     this.list.addEventListener("click", this.onListClick);
     this.el.addEventListener("keydown", this.onKeydown);
+    this.el.addEventListener("focusout", this.onFocusOut);
 
     this.applySheetVariant();
   },
@@ -845,7 +860,21 @@ export const UnitPicker = {
     this.search.removeEventListener("input", this.onSearchInput);
     this.list.removeEventListener("click", this.onListClick);
     this.el.removeEventListener("keydown", this.onKeydown);
+    this.el.removeEventListener("focusout", this.onFocusOut);
     document.removeEventListener("click", this.onDocClick);
+    clearTimeout(this.openTimer);
+    this.stopRepositioning();
+  },
+
+  isOpen() {
+    return !this.overlay.hidden;
+  },
+
+  stopRepositioning() {
+    if (!this.repositionHandler) return;
+    window.removeEventListener("resize", this.repositionHandler);
+    window.removeEventListener("scroll", this.repositionHandler, true);
+    this.repositionHandler = null;
   },
 
   applySheetVariant() {
@@ -857,6 +886,7 @@ export const UnitPicker = {
   },
 
   open() {
+    if (this.isOpen()) return;
     this.overlay.hidden = false;
     this.trigger.setAttribute("aria-expanded", "true");
     this.applySheetVariant();
@@ -872,7 +902,13 @@ export const UnitPicker = {
       window.addEventListener("scroll", this.repositionHandler, true);
     }
 
-    setTimeout(() => {
+    // The document listener is added after the click that opened the
+    // picker has finished bubbling. A picker closed or destroyed in
+    // the meantime adds nothing.
+    clearTimeout(this.openTimer);
+    this.openTimer = setTimeout(() => {
+      this.openTimer = null;
+      if (!this.isOpen()) return;
       this.search.value = "";
       this.filter();
       this.search.focus();
@@ -884,11 +920,9 @@ export const UnitPicker = {
     this.overlay.hidden = true;
     this.trigger.setAttribute("aria-expanded", "false");
     document.removeEventListener("click", this.onDocClick);
-    if (this.repositionHandler) {
-      window.removeEventListener("resize", this.repositionHandler);
-      window.removeEventListener("scroll", this.repositionHandler, true);
-      this.repositionHandler = null;
-    }
+    clearTimeout(this.openTimer);
+    this.openTimer = null;
+    this.stopRepositioning();
     this.overlay.style.position = "";
     this.overlay.style.top = "";
     this.overlay.style.left = "";
@@ -964,13 +998,16 @@ export const UnitPicker = {
     }
   },
 
+  // Keys are the picker's only while it is open: a closed picker
+  // leaves Escape to an enclosing dialog, and Enter to the form.
   handleKeydown(e) {
+    if (!this.isOpen()) return;
     if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       this.close();
       return;
     }
-    if (this.overlay.hidden) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const rows = Array.from(
@@ -982,11 +1019,22 @@ export const UnitPicker = {
       idx = (idx + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
       rows[idx].focus();
     } else if (e.key === "Enter") {
+      // Enter chooses the focused row or, in the search box, the first
+      // row the search leaves, and never submits the form the picker
+      // is in. On the trigger and the close button it clicks them.
       const focused = document.activeElement;
-      if (focused && focused.dataset && focused.dataset.code) {
-        e.preventDefault();
-        this.selectCode(focused.dataset.code, focused.dataset.name);
+      let row = null;
+      if (focused && focused.matches && focused.matches("[data-unit-picker-row]")) {
+        row = focused;
+      } else if (focused === this.search) {
+        row = Array.from(this.list.querySelectorAll("[data-unit-picker-row]")).find(
+          (candidate) => !candidate.hidden,
+        );
+      } else {
+        return;
       }
+      e.preventDefault();
+      if (row) this.selectCode(row.dataset.code, row.dataset.name);
     }
   },
 };

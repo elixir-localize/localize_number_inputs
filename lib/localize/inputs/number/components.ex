@@ -901,6 +901,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
     `localize-inputs:unit-change` `CustomEvent` so any enclosing
     `unit_input/1` can react.
 
+    With the `UnitPicker` hook, the trigger opens and closes the
+    picker. While it is open, the arrow keys move through the rows,
+    Enter chooses the focused row (in the search box, the first row
+    the search leaves) without submitting the form, and Escape
+    closes it. A click or a Tab outside closes it and leaves focus
+    where the user put it.
+
     ### Arguments
 
     * `assigns` — see the per-attribute documentation below.
