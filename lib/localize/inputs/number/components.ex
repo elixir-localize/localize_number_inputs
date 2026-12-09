@@ -131,8 +131,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     AutoNumeric from and resyncs to after each LiveView update.
     With AutoNumeric loaded the input live-formats as the user
     types; without it, the server-side parser
-    (`Localize.Inputs.Number.Parser.parse_number/2`) accepts whatever
-    the user typed on submit. In a locale with digits of its own
+    (`Localize.Inputs.Number.Parser.parse_number/2`) reads what the
+    user typed on submit, and refuses a group separator where the
+    locale does not group (`"12.50"` in `de`) rather than read a
+    different number. In a locale with digits of its own
     the hook formats the field in those digits; see "Digits" in
     the module documentation.
 
@@ -392,7 +394,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-locale={@locale_data.locale}
         data-decimal={@locale_data.decimal}
         data-group={@locale_data.group}
-        data-grouping={grouping_attr(@locale_data.grouping)}
+        data-grouping={grouping_attr(@percent.grouping || @locale_data.grouping)}
         data-number-system={@locale_data.number_system}
         data-digits={@locale_data.digits}
         data-minus={@locale_data.minus_sign}
@@ -454,7 +456,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     defp assign_percent(assigns) do
       percent = safe_percent_for_locale(assigns.language_tag)
-      {formatted, plain_amount} = format_percent_value(assigns.value, assigns.language_tag)
+
+      {formatted, plain_amount} =
+        format_percent_value(assigns.value, assigns.language_tag, percent)
 
       assigns
       |> assign(:percent, percent)
@@ -467,28 +471,41 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # the figure it reads as, or as typed when it is no percent, so the
     # user can correct it. Multiplying moves the decimal point, so the
     # figure is exact: 0.29 shows as 29, never 28.999999999999996.
-    defp format_percent_value(_value, nil) do
+    defp format_percent_value(_value, nil, _percent) do
       {"", nil}
     end
 
-    defp format_percent_value(value, language_tag) when is_binary(value) do
+    defp format_percent_value(value, language_tag, percent) when is_binary(value) do
       case Localize.Inputs.Number.Parser.parse_percent(value, locale: language_tag) do
         {:ok, nil} -> {"", nil}
-        {:ok, fraction} -> format_percent_value(fraction, language_tag)
+        {:ok, fraction} -> format_percent_value(fraction, language_tag, percent)
         {:error, _} -> {String.replace_invalid(value), nil}
       end
     end
 
     # A value too wide to write out renders blank before its figure
     # is built: multiplying `1e1000000` by 100 would expand it.
-    defp format_percent_value(value, language_tag) do
+    defp format_percent_value(value, language_tag, percent) do
       if Localize.Inputs.Number.Parser.representable?(value) do
         value
         |> percent_figure()
-        |> format_value(language_tag)
+        |> format_figure(language_tag, percent)
       else
         {"", nil}
       end
+    end
+
+    # The figure is grouped as the locale writes a percent, which is not
+    # always as it writes a number: Bengali writes `1,23,456` and
+    # `123,456%`, and `parse_percent/2` reads the figure back by the
+    # percent pattern's groups.
+    defp format_figure(%Decimal{} = figure, language_tag, %Percent{figure_format: format})
+         when is_binary(format) do
+      format_number(figure, language_tag, format: format)
+    end
+
+    defp format_figure(figure, language_tag, _percent) do
+      format_value(figure, language_tag)
     end
 
     # A whole figure is built on the coefficient, since
@@ -580,8 +597,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
       {"", nil}
     end
 
-    defp format_number(value, language_tag) do
-      options = [locale: language_tag, max_fractional_digits: fraction_digits(value)]
+    defp format_number(value, language_tag, format_options \\ []) do
+      options =
+        [locale: language_tag, max_fractional_digits: fraction_digits(value)] ++ format_options
 
       case Localize.Number.to_string(value, options) do
         {:ok, formatted} -> {formatted, plain_amount(value)}

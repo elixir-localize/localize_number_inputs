@@ -37,6 +37,13 @@ defmodule Localize.Inputs.Number.Parser do
     system, such as `:latn` or `:arabext`. By default a decimal
     digit of any system is read.
 
+  * `:grouping` — `:sizes`, the default, refuses a group separator
+    that does not stand where the locale groups digits, so a
+    mistyped decimal separator is an error rather than a different
+    number: `"12.50"` in `de` is refused, not read as 1250. `nil`
+    reads groups leniently, as `Localize.Number.Parser.parse/2`
+    does by default.
+
   ### Returns
 
   * `{:ok, Decimal.t()}` (or `{:ok, integer()}` when
@@ -64,6 +71,13 @@ defmodule Localize.Inputs.Number.Parser do
 
       iex> Localize.Inputs.Number.Parser.parse_number("(1,234.56)", locale: :en)
       {:ok, Decimal.new("-1234.56")}
+
+      iex> result = Localize.Inputs.Number.Parser.parse_number("12.50", locale: :de)
+      iex> match?({:error, %Localize.InvalidValueError{}}, result)
+      true
+
+      iex> Localize.Inputs.Number.Parser.parse_number("12.50", locale: :de, grouping: nil)
+      {:ok, Decimal.new("1250")}
 
   """
   @spec parse_number(String.t() | nil, Keyword.t()) ::
@@ -97,6 +111,13 @@ defmodule Localize.Inputs.Number.Parser do
   * `:number_system` — restricts the digits read to one number
     system, such as `:latn` or `:arabext`. By default a decimal
     digit of any system is read.
+
+  * `:grouping` — `:sizes`, the default, refuses a group separator
+    that does not stand where the locale groups digits, so a
+    mistyped decimal separator is an error rather than a different
+    number: `"12.50"` in `de` is refused, not read as 1250. `nil`
+    reads groups leniently, as `Localize.Number.Parser.parse/2`
+    does by default.
 
   ### Returns
 
@@ -260,7 +281,7 @@ defmodule Localize.Inputs.Number.Parser do
   defp number_from(string, options) when is_binary(string) do
     parser_options =
       options
-      |> Keyword.take([:locale, :number_system])
+      |> localize_options()
       |> Keyword.put(:number, number_kind(options))
 
     string
@@ -289,7 +310,7 @@ defmodule Localize.Inputs.Number.Parser do
     else
       parser_options =
         options
-        |> Keyword.take([:locale, :number_system])
+        |> localize_options()
         |> Keyword.put(:number, :decimal)
         |> Keyword.put(:format, :percent)
 
@@ -302,6 +323,15 @@ defmodule Localize.Inputs.Number.Parser do
   defp percent_from(other, _options) do
     {:error,
      ArgumentError.exception("parse_percent/2 expects a binary or nil; got #{inspect(other)}")}
+  end
+
+  # Groups are checked against the sizes the locale writes, so a mistyped
+  # decimal separator is refused rather than read as a group separator:
+  # "12.50" in `de` is not 1250. `grouping: nil` reads groups leniently.
+  defp localize_options(options) do
+    options
+    |> Keyword.take([:locale, :number_system, :grouping])
+    |> Keyword.put_new(:grouping, :sizes)
   end
 
   # NaN and Infinity are not numbers a form can submit: Ecto

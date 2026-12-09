@@ -89,6 +89,13 @@ defmodule Localize.Inputs.Number.ComponentsTest do
       assert input =~ ~s(value="abc")
       refute input =~ "data-amount"
     end
+
+    test "keeps a mistyped decimal separator as typed, not as the number it was misread as" do
+      input = number_input_tag("12.50", "de")
+
+      assert input =~ ~s(value="12.50")
+      refute input =~ "data-amount"
+    end
   end
 
   describe "unit_input/1 data-amount" do
@@ -287,8 +294,8 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     end
 
     test "renders text the parser reads back as the same value" do
-      for locale <- ["en", "de", "fr", "tr", "eu", "fa", "ar-EG", "ar", "hi", "tok"],
-          value <- ["0.4512", "-0.45", "0", "12.5", "0.07"] do
+      for locale <- ["en", "de", "fr", "tr", "eu", "fa", "ar-EG", "ar", "hi", "tok", "bn", "mr"],
+          value <- ["0.4512", "-0.45", "0", "12.5", "0.07", "1234.5678", "-123456.7"] do
         decimal = Decimal.new(value)
         [_, text] = Regex.run(~r/ value="([^"]*)"/u, percent_input_tag(decimal, locale))
         context = "locale=#{locale} value=#{value} text=#{inspect(text)}"
@@ -299,6 +306,16 @@ defmodule Localize.Inputs.Number.ComponentsTest do
 
         assert Decimal.equal?(parsed, decimal), context
       end
+    end
+
+    test "groups the figure as the locale writes a percent, not a number" do
+      percent = percent_input_html(Decimal.new("1234.56"), "bn")
+      number = number_input_html(Decimal.new("123456"), "bn")
+
+      assert percent =~ ~s(value="\u09E7\u09E8\u09E9,\u09EA\u09EB\u09EC")
+      assert percent =~ ~s(data-grouping="3,3")
+      assert number =~ ~s(value="\u09E7,\u09E8\u09E9,\u09EA\u09EB\u09EC")
+      assert number =~ ~s(data-grouping="3,2")
     end
 
     test "carries the bounds and decimals for the hook" do

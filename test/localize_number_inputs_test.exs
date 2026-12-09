@@ -99,9 +99,66 @@ defmodule Localize.NumberInputsTest do
         assert Decimal.equal?(decimal, Decimal.new("-1234.5")), inspect(dash)
       end
     end
+
+    test "refuses a group separator where the locale does not group, rather than misread it" do
+      for {text, locale} <- [
+            {"12.50", :de},
+            {"1.5", :de},
+            {"1.23.456", :de},
+            {"12,34", :en},
+            {"1,5", :en},
+            {"1,23,456", :en},
+            {"12,34", :"en-IN"}
+          ] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Inputs.Number.Parser.parse_number(text, locale: locale),
+               inspect({text, locale})
+      end
+    end
+
+    test "reads the groups the locale writes" do
+      for {text, locale, expected} <- [
+            {"1.000", :de, "1000"},
+            {"1.234.567,5", :de, "1234567.5"},
+            {"1,000", :en, "1000"},
+            {"1,234,567.5", :en, "1234567.5"},
+            {"12,34,567", :"en-IN", "1234567"},
+            {"1,234,567", :"en-IN", "1234567"},
+            {"1\u202F234,5", :fr, "1234.5"},
+            {"1 234,5", :fr, "1234.5"},
+            {"1.234", :es, "1234"},
+            {"1234567", :de, "1234567"}
+          ] do
+        assert {:ok, decimal} = Localize.Inputs.Number.Parser.parse_number(text, locale: locale)
+        assert Decimal.equal?(decimal, Decimal.new(expected)), inspect({text, locale})
+      end
+    end
+
+    test "grouping: nil reads groups leniently, and an unknown :grouping is an error" do
+      assert {:ok, decimal} =
+               Localize.Inputs.Number.Parser.parse_number("12.50", locale: :de, grouping: nil)
+
+      assert Decimal.equal?(decimal, Decimal.new("1250"))
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Inputs.Number.Parser.parse_number("1.000", locale: :de, grouping: :bogus)
+    end
   end
 
   describe "Parser.parse_percent/2" do
+    test "refuses a group separator where the locale does not group" do
+      for {text, locale} <- [{"12.50 %", :de}, {"1.5", :de}, {"12,34%", :en}] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Inputs.Number.Parser.parse_percent(text, locale: locale),
+               inspect({text, locale})
+      end
+
+      assert {:ok, decimal} =
+               Localize.Inputs.Number.Parser.parse_percent("1.234,5 %", locale: :de)
+
+      assert Decimal.equal?(decimal, Decimal.new("12.345"))
+    end
+
     test "reads the figure, with or without the locale's sign, as a fraction" do
       cases = [
         {"45", :en, "0.45"},

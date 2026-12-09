@@ -111,7 +111,7 @@ Install AutoNumeric with `npm install autonumeric`. It formats fields in locales
 
 `"localize_number_inputs"` resolves because Phoenix's generated esbuild config puts `deps` on `NODE_PATH`, as it does for `"phoenix_html"`. If your build doesn't, import `"../../deps/localize_number_inputs/priv/static/localize_number_inputs.js"` instead.
 
-Without AutoNumeric the input still works: the server-side parser accepts whatever the user typed on submit. Live formatting and caret preservation are off in that fallback, except in a locale with digits of its own, which the hook formats without AutoNumeric.
+Without AutoNumeric the input still works: the server-side parser reads what the user typed on submit, and refuses a group separator where the locale does not group, so `12.50` typed in `de` is an error rather than 1250. Live formatting and caret preservation are off in that fallback, except in a locale with digits of its own, which the hook formats without AutoNumeric.
 
 ### Formatter options
 

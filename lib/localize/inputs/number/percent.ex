@@ -41,16 +41,27 @@ defmodule Localize.Inputs.Number.Percent do
   * `:spacing` — the text between the sign and the figure,
     `""` or a no-break space.
 
+  * `:figure_format` — the number part of the percent pattern,
+    such as `"#,##0"` or `"#,##,##0"`, with which the figure is
+    formatted.
+
+  * `:grouping` — the figure's integer digit grouping in that
+    pattern, `%{first: 3, rest: 3}` for `"#,##0"`. It can differ
+    from the grouping of a plain number: Bengali groups a number
+    `1,23,456` and a percent `123,456%`.
+
   """
   @type t :: %__MODULE__{
           locale: atom(),
           language_tag: LanguageTag.t(),
           sign: String.t(),
           position: :prefix | :suffix,
-          spacing: String.t()
+          spacing: String.t(),
+          figure_format: String.t(),
+          grouping: %{first: non_neg_integer(), rest: non_neg_integer()}
         }
 
-  defstruct [:locale, :language_tag, :sign, :position, :spacing]
+  defstruct [:locale, :language_tag, :sign, :position, :spacing, :figure_format, :grouping]
 
   @doc """
   Resolves percent display data for the given locale.
@@ -89,6 +100,10 @@ defmodule Localize.Inputs.Number.Percent do
       iex> {percent.sign, percent.position}
       {"٪", :suffix}
 
+      iex> {:ok, percent} = Localize.Inputs.Number.Percent.percent_for_locale(:bn)
+      iex> {percent.figure_format, percent.grouping}
+      {"#,##0", %{first: 3, rest: 3}}
+
   """
   @spec percent_for_locale(LanguageTag.t() | atom() | String.t() | nil) ::
           {:ok, t()} | {:error, Exception.t()}
@@ -97,7 +112,9 @@ defmodule Localize.Inputs.Number.Percent do
          {:ok, number_system} <- System.number_system_from_locale(language_tag),
          {:ok, sign} <- percent_sign(language_tag, number_system),
          {:ok, formats} <- Format.formats_for(language_tag, number_system),
-         {:ok, tokens} <- positive_tokens(formats) do
+         {:ok, tokens} <- positive_tokens(formats),
+         figure_format = figure_format(tokens),
+         {:ok, metadata} <- Compiler.format_to_metadata(figure_format) do
       {position, spacing} = placement(tokens)
 
       {:ok,
@@ -106,7 +123,9 @@ defmodule Localize.Inputs.Number.Percent do
          language_tag: language_tag,
          sign: sign,
          position: position,
-         spacing: spacing
+         spacing: spacing,
+         figure_format: figure_format,
+         grouping: metadata.grouping.integer
        )}
     end
   end
@@ -142,6 +161,15 @@ defmodule Localize.Inputs.Number.Percent do
        value: formats,
        expected: "number formats with a percent pattern"
      )}
+  end
+
+  # The number part of the pattern, `"#,##0"` in `"#,##0%"`. A pattern
+  # with none, which CLDR does not ship, formats the figure as `"#,##0"`.
+  defp figure_format(tokens) do
+    case Keyword.get(tokens, :format) do
+      format when is_binary(format) -> format
+      _other -> "#,##0"
+    end
   end
 
   # The sign's side of the figure and the literal text between them. A
