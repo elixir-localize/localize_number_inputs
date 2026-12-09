@@ -458,6 +458,56 @@ defmodule Localize.NumberInputsTest do
                  )
       end
     end
+
+    # A unit that was not a string passed, even with `required: true`.
+    test "a unit that is not a string is an error, required or not" do
+      for unit <- [:kilogram, :meter, 5, 1.5, %{}, ["meter"], {"meter"}, true],
+          required <- [false, true] do
+        assert {:error, %Localize.Inputs.ValidationError{errors: [unit: message]}} =
+                 Localize.Inputs.Number.Validator.validate_unit(
+                   %{"amount" => "2", "unit" => unit},
+                   category: "length",
+                   required: required
+                 ),
+               "#{inspect(unit)} required: #{required}"
+
+        assert message =~ "is not a unit name"
+      end
+    end
+
+    # A blank unit, as a select's blank option submits it, failed an
+    # optional input as an unknown unit.
+    test "a blank unit is a missing one" do
+      for unit <- [nil, "", "  "], amount <- ["2", ""] do
+        assert :ok ==
+                 Localize.Inputs.Number.Validator.validate_unit(
+                   %{"amount" => amount, "unit" => unit},
+                   category: "length"
+                 ),
+               "#{inspect(unit)} #{inspect(amount)}"
+
+        assert {:error, %Localize.Inputs.ValidationError{errors: errors}} =
+                 Localize.Inputs.Number.Validator.validate_unit(
+                   %{"amount" => amount, "unit" => unit},
+                   category: "length",
+                   required: true
+                 )
+
+        assert errors[:unit] == "unit is required"
+      end
+    end
+
+    test "a long unit is cut in the error message" do
+      unit = String.duplicate("x", 100_000)
+
+      assert {:error, %Localize.Inputs.ValidationError{errors: [unit: message]}} =
+               Localize.Inputs.Number.Validator.validate_unit(
+                 %{"amount" => "2", "unit" => unit},
+                 category: "length"
+               )
+
+      assert String.length(message) < 200
+    end
   end
 
   describe "Parser.to_canonical/1" do

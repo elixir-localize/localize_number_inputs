@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **Non-string unit passes `validate_unit`** — `unit: :kilogram` or `5` returns `:ok`, even with `required: true`; a blank unit fails an optional input.
-
 * [ ] **Validators accept infinity** — `validate_number("Infinity")` and an infinite `Decimal` return `:ok`, unlike the parsers.
 
 * [ ] **Blank input inconsistent** — `parse_number("  ")` is an error while `parse_percent("  ")` is `{:ok, nil}`; a blank required value reports `:number`.
@@ -33,6 +31,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **Lumen fails its own category** — Localize lists lumen under `"luminous-flux"` but `unit_category/1` says `"luminous-intensity"`; reported to the Localize session (shared notes `localize-unit-categories.md`). Remove the `upstream` exclusion in the picker sweep test once fixed.
 
 ## Done
+
+* [x] **Non-string unit passes `validate_unit`** — a non-string unit is `"… is not a unit name"`, a blank one is missing, and a long one is cut in the message. 2026-12-09, v0.4.0.
 
 * [x] **Duration units the validator rejects** — `"duration"` offers second to week and a new `"year-duration"` list month to century (Kip chose the split); `Unit.known_categories/0` comes from `known_units_by_category/0`. 2026-12-09, v0.4.0.
 

@@ -174,7 +174,8 @@ defmodule Localize.Inputs.Number.Validator do
     Without a category a submitted unit is reported as an
     error.
 
-  * `:required` — when `true`, `nil` amount is rejected.
+  * `:required` — when `true`, a missing amount or unit is
+    rejected. A blank unit (`""`) is a missing one.
 
   * `:min`, `:max`, `:decimals` — forwarded to `validate_number/2`.
 
@@ -298,12 +299,27 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  defp check_unit(errors, unit, category, _options)
-       when is_binary(unit) and not is_binary(category) do
-    [{:unit, "#{inspect(unit)} cannot be checked without a unit category"} | errors]
+  # A blank unit is a missing one, as the blank option of a select
+  # submits it: before, it failed an optional input as an unknown
+  # unit. A unit that is not a string, such as `:kilogram` or `5`,
+  # is an error; before, it passed even with `required: true`.
+  defp check_unit(errors, unit, category, options) when is_binary(unit) do
+    if blank?(unit) do
+      check_unit(errors, nil, category, options)
+    else
+      check_unit_name(errors, unit, category)
+    end
   end
 
-  defp check_unit(errors, unit, category, _options) when is_binary(unit) do
+  defp check_unit(errors, unit, _category, _options) do
+    [{:unit, "#{describe_unit(unit)} is not a unit name"} | errors]
+  end
+
+  defp check_unit_name(errors, unit, category) when not is_binary(category) do
+    [{:unit, "#{describe_unit(unit)} cannot be checked without a unit category"} | errors]
+  end
+
+  defp check_unit_name(errors, unit, category) do
     # Authoritative validity check: ask Localize.Unit to construct
     # one. CLDR's `known_units_by_category/0` only lists base units —
     # SI-prefixed variants like "millimeter" aren't there but are
@@ -311,30 +327,33 @@ defmodule Localize.Inputs.Number.Validator do
     # the unit's category matches the one the caller expected.
     case Localize.Unit.new(0, unit) do
       {:ok, parsed} ->
-        case Localize.Unit.unit_category(parsed) do
-          {:ok, ^category} ->
-            errors
-
-          {:ok, actual} ->
-            [
-              {:unit, "#{inspect(unit)} is a #{actual} unit, not #{category}"}
-              | errors
-            ]
-
-          _ ->
-            [
-              {:unit, "#{inspect(unit)} is not recognised as a #{category} unit"}
-              | errors
-            ]
-        end
+        check_unit_category(errors, unit, Localize.Unit.unit_category(parsed), category)
 
       {:error, _} ->
-        [{:unit, "#{inspect(unit)} is not a known #{category} unit"} | errors]
+        [{:unit, "#{describe_unit(unit)} is not a known #{category} unit"} | errors]
     end
   end
 
-  defp check_unit(errors, _, _, _) do
+  defp check_unit_category(errors, _unit, {:ok, category}, category) do
     errors
+  end
+
+  defp check_unit_category(errors, unit, {:ok, actual}, category) do
+    [{:unit, "#{describe_unit(unit)} is a #{actual} unit, not #{category}"} | errors]
+  end
+
+  defp check_unit_category(errors, unit, _other, category) do
+    [{:unit, "#{describe_unit(unit)} is not recognised as a #{category} unit"} | errors]
+  end
+
+  defp blank?(text) do
+    String.trim(text) == ""
+  end
+
+  # A submitted unit is echoed in the message, so a long one is cut:
+  # a 100 KB unit made a 4 KB message.
+  defp describe_unit(unit) do
+    inspect(unit, limit: 5, printable_limit: 60)
   end
 
   defp check_not_a_number(errors, %Decimal{} = value) do

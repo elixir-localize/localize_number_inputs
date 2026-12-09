@@ -20,6 +20,8 @@
 
 ### Fixed
 
+* `validate_unit/2` reports a unit that is not a string (`:kilogram`, `5`), which passed even with `required: true`, and treats a blank unit as missing rather than unknown.
+
 * A `:min`, `:max` or `:decimals` of more than 6144 digits no longer raises in the components or in a validator's error message, and a float bound is written `100000000000000000000`, not `1.0e20`.
 
 * The hook no longer has AutoNumeric enforce `:min` and `:max`, which refused typing 25 with `min={18}`, cut 150 to 15 under `max={100}` and dropped a minus sign when `:min` was not negative; the validator reports a value outside them.
