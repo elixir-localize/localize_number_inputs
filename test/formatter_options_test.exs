@@ -19,10 +19,14 @@ defmodule Localize.Inputs.Number.FormatterOptionsTest do
         {:decimal_character_alternative, false, "decimalCharacterAlternative", nil},
         {:decimal_character_alternative, ".", "decimalCharacterAlternative", "."},
         {:decimal_character_alternative, "٫", "decimalCharacterAlternative", "٫"},
+        {:decimal_character_alternative, "'", "decimalCharacterAlternative", "'"},
+        {:decimal_character_alternative, "/", "decimalCharacterAlternative", "/"},
+        {:decimal_character_alternative, "€", "decimalCharacterAlternative", "€"},
         {:allow_decimal_padding, true, "allowDecimalPadding", true},
         {:allow_decimal_padding, false, "allowDecimalPadding", false},
         {:allow_decimal_padding, :floats, "allowDecimalPadding", "floats"},
         {:allow_decimal_padding, 3, "allowDecimalPadding", 3},
+        {:allow_decimal_padding, 6144, "allowDecimalPadding", 6144},
         {:always_allow_decimal_character, true, "alwaysAllowDecimalCharacter", true},
         {:caret_position_on_focus, nil, "caretPositionOnFocus", nil},
         {:caret_position_on_focus, :start, "caretPositionOnFocus", "start"},
@@ -36,6 +40,7 @@ defmodule Localize.Inputs.Number.FormatterOptionsTest do
         {:wheel_step, 10, "wheelStep", "10"},
         {:wheel_step, 0.5, "wheelStep", "0.5"},
         {:wheel_step, Decimal.new("1E+2"), "wheelStep", "100"},
+        {:wheel_step, Integer.pow(10, 6143), "wheelStep", "1" <> String.duplicate("0", 6143)},
         {:modify_value_on_up_down_arrow, false, "modifyValueOnUpDownArrow", false},
         {:up_down_step, Decimal.new("0.25"), "upDownStep", "0.25"},
         {:empty_input_behavior, :focus, "emptyInputBehavior", "focus"},
@@ -65,6 +70,16 @@ defmodule Localize.Inputs.Number.FormatterOptionsTest do
         {:decimal_character_alternative, "+"},
         {:decimal_character_alternative, "−"},
         {:decimal_character_alternative, <<0xFF>>},
+        {:decimal_character_alternative, "e"},
+        {:decimal_character_alternative, "E"},
+        {:decimal_character_alternative, " "},
+        {:decimal_character_alternative, "\u00A0"},
+        {:decimal_character_alternative, "\t"},
+        {:decimal_character_alternative, "\u0301"},
+        {:decimal_character_alternative, "\u200E"},
+        {:decimal_character_alternative, "\u0000"},
+        {:decimal_character_alternative, "\u2013"},
+        {:decimal_character_alternative, "\u2014"},
         {:decimal_character_alternative, true},
         {:decimal_character_alternative, :comma},
         {:allow_decimal_padding, 0},
@@ -72,6 +87,8 @@ defmodule Localize.Inputs.Number.FormatterOptionsTest do
         {:allow_decimal_padding, 1.5},
         {:allow_decimal_padding, "true"},
         {:allow_decimal_padding, nil},
+        {:allow_decimal_padding, 6145},
+        {:allow_decimal_padding, Integer.pow(10, 40)},
         {:select_on_focus, "true"},
         {:select_on_focus, nil},
         {:select_on_focus, 1},
@@ -85,6 +102,10 @@ defmodule Localize.Inputs.Number.FormatterOptionsTest do
         {:wheel_step, Decimal.new("-1")},
         {:wheel_step, Decimal.new("NaN")},
         {:wheel_step, Decimal.new("Infinity")},
+        {:wheel_step, Integer.pow(10, 6144)},
+        {:wheel_step, %Decimal{sign: 1, coef: 1, exp: 7000}},
+        {:up_down_step, %Decimal{sign: 1, coef: 1, exp: -7000}},
+        {:up_down_step, %Decimal{sign: 1, coef: 1, exp: 1_000_000_000}},
         {:up_down_step, %{}},
         {:empty_input_behavior, nil},
         {:empty_input_behavior, 0},
@@ -168,6 +189,11 @@ defmodule Localize.Inputs.Number.FormatterOptionsTest do
                "allowDecimalPadding" => "floats",
                "wheelStep" => "0.5"
              }
+    end
+
+    test "a step too wide to write out is left out, not raised on" do
+      options = [wheel_step: %Decimal{sign: 1, coef: 1, exp: 7000}, select_on_focus: true]
+      assert FormatterOptions.encode(options) == ~s({"selectOnFocus":true})
     end
 
     test "a character that needs escaping round trips through JSON" do

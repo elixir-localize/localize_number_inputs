@@ -26,6 +26,8 @@
 
 * Options that are not a keyword list (`parse_percent("45", :x)`, `validate_percent(value, %{max: 1})`) return `Localize.InvalidValueError` from the parsers, validators and `Unit.unit_for_locale/2` instead of raising, and add an `:options` error in the changeset functions.
 
+* `:formatter_options` accepts as `:decimal_character_alternative` only a punctuation mark or symbol other than a dash or sign (AutoNumeric also splits pastes on it), caps `:allow_decimal_padding` at 6144, and no longer raises on a step too wide to write out.
+
 * The validators and `Changeset.validate_number/3` and `validate_percent/3` report a value that is not a number as `:number`, where they compared it as zero and could pass it.
 
 * A field formatted by AutoNumeric can now be removed, or switched to a locale with digits of its own, after LiveView has patched its form; before, AutoNumeric threw and stayed attached.

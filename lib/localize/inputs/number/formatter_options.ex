@@ -29,16 +29,20 @@ defmodule Localize.Inputs.Number.FormatterOptions do
 
   * `:decimal_character_alternative` — a key that types the locale's
     decimal separator, as a one-character string, or `nil` or
-    `false` for none. Digits and the `+`, `-` and `−` signs are not
-    accepted. The default is `","` where the decimal separator is
-    `"."`, and `"."` everywhere else.
+    `false` for none. The character is a punctuation mark or a
+    symbol other than a dash, `+` or `−`: a letter, digit, space,
+    combining mark or invisible character is not accepted, since
+    AutoNumeric also reads it as the decimal separator in pasted
+    text (with `"e"`, a pasted `"1e5"` reads as 1.5). The default
+    is `","` where the decimal separator is `"."`, and `"."`
+    everywhere else.
 
   * `:allow_decimal_padding` — `true` pads the decimals to the
     field's decimal places (with `decimals={2}`, `1` is shown as
     `1.00`; a field without `:decimals` allows six), `false` does
     not, `:floats` pads only a number that has decimals, and a
-    positive integer pads to that many decimals. The default is
-    `false`.
+    positive integer up to 6144 pads to that many decimals. The
+    default is `false`.
 
   * `:always_allow_decimal_character` — `true` lets the user type a
     decimal separator in a field with no decimals. The default is
@@ -59,13 +63,15 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     the number. The default is `false`.
 
   * `:wheel_step` — how much the wheel changes the number: a
-    positive number or `:progressive`. The default is AutoNumeric's.
+    positive number of at most 6144 digits, or `:progressive`. The
+    default is AutoNumeric's.
 
   * `:modify_value_on_up_down_arrow` — `true` lets the up and down
     arrow keys change the number. The default is AutoNumeric's.
 
   * `:up_down_step` — how much an arrow key changes the number: a
-    positive number or `:progressive`. The default is AutoNumeric's.
+    positive number of at most 6144 digits, or `:progressive`. The
+    default is AutoNumeric's.
 
   * `:empty_input_behavior` — what an empty field shows: `:focus`,
     `:press`, `:always`, `:zero`, `:min`, `:max` or `:null`.
@@ -101,6 +107,13 @@ defmodule Localize.Inputs.Number.FormatterOptions do
 
   alias Localize.Inputs.Number.FormatterOptionsError
 
+  # The most decimals `:allow_decimal_padding` may pad to: no rendered
+  # value has more (see `Localize.Inputs.Number.Parser.to_canonical/1`),
+  # AutoNumeric pads no further than the field's decimal places, and
+  # its padding costs time in proportion (10^8 took 2.5 s; 10^9
+  # throws "Invalid string length").
+  @max_padding 6144
+
   @caret_positions %{
     nil => nil,
     start: "start",
@@ -134,9 +147,9 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   @options %{
     decimal_character_alternative:
       {"decimalCharacterAlternative", :character,
-       "a one-character string that is not a digit or a sign, nil or false"},
+       "a punctuation mark or symbol that is not a dash or a sign, nil or false"},
     allow_decimal_padding:
-      {"allowDecimalPadding", :padding, "true, false, :floats or a positive integer"},
+      {"allowDecimalPadding", :padding, "true, false, :floats or a positive integer up to 6144"},
     always_allow_decimal_character: {"alwaysAllowDecimalCharacter", :boolean, "a boolean"},
     caret_position_on_focus:
       {"caretPositionOnFocus", {:enum, @caret_positions},
@@ -144,9 +157,10 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     select_on_focus: {"selectOnFocus", :boolean, "a boolean"},
     select_number_only: {"selectNumberOnly", :boolean, "a boolean"},
     modify_value_on_wheel: {"modifyValueOnWheel", :boolean, "a boolean"},
-    wheel_step: {"wheelStep", :step, "a positive number or :progressive"},
+    wheel_step: {"wheelStep", :step, "a positive number of at most 6144 digits or :progressive"},
     modify_value_on_up_down_arrow: {"modifyValueOnUpDownArrow", :boolean, "a boolean"},
-    up_down_step: {"upDownStep", :step, "a positive number or :progressive"},
+    up_down_step:
+      {"upDownStep", :step, "a positive number of at most 6144 digits or :progressive"},
     empty_input_behavior:
       {"emptyInputBehavior", {:enum, @empty_input_behaviors},
        ":focus, :press, :always, :zero, :min, :max or :null"},
@@ -340,7 +354,8 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     {:ok, "floats"}
   end
 
-  defp autonumeric_value(:padding, value) when is_integer(value) and value > 0 do
+  defp autonumeric_value(:padding, value)
+       when is_integer(value) and value > 0 and value <= @max_padding do
     {:ok, value}
   end
 
@@ -349,7 +364,7 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   end
 
   defp autonumeric_value(:step, value) when is_integer(value) and value > 0 do
-    {:ok, Integer.to_string(value)}
+    autonumeric_value(:step, Decimal.new(value))
   end
 
   defp autonumeric_value(:step, value) when is_float(value) and value > 0 do
@@ -357,10 +372,15 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   end
 
   # A finite, positive decimal, written without an exponent as
-  # AutoNumeric requires.
+  # AutoNumeric requires. `to_canonical/1` writes at most 6144
+  # digits and is `nil` for a wider value, which Decimal would raise
+  # writing out.
   defp autonumeric_value(:step, %Decimal{sign: 1, coef: coef} = value)
        when is_integer(coef) and coef > 0 do
-    {:ok, Decimal.to_string(value, :normal)}
+    case Localize.Inputs.Number.Parser.to_canonical(value) do
+      nil -> :error
+      text -> {:ok, text}
+    end
   end
 
   defp autonumeric_value({:enum, values}, value) do
@@ -371,13 +391,16 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     :error
   end
 
-  # A decimal-separator alternative that is a digit or a sign
-  # would change the number the user types. The pattern is written
-  # inline: a compiled regex cannot be stored in a module attribute
-  # on OTP 28 and later.
+  # A decimal-separator alternative is one punctuation mark or symbol.
+  # AutoNumeric also splits pasted text on it, so a letter, digit,
+  # space, combining mark or invisible character would change the
+  # number pasted, and a dash or sign would read as a sign (pasted
+  # dashes are minus signs). The pattern is written inline: a compiled
+  # regex cannot be stored in a module attribute on OTP 28 and later.
   defp character?(value) do
     String.valid?(value) and match?([_], String.codepoints(value)) and
-      not Regex.match?(~r/^[\p{Nd}+\-\x{2212}]$/u, value)
+      Regex.match?(~r/^[\p{P}\p{S}]$/u, value) and
+      not Regex.match?(~r/^[\p{Pd}+\x{2212}]$/u, value)
   end
 
   defp encode_entries([]) do
