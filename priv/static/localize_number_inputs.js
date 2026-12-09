@@ -50,8 +50,6 @@ function readData(el) {
     digits: d.digits && [...d.digits].length === 10 ? d.digits : LATIN_DIGITS,
     integer: d.integer === "true",
     decimals: num(d.decimals),
-    min: d.min || null,
-    max: d.max || null,
     percent: d.percent || null,
     formatterOptions: readFormatterOptions(d.formatterOptions),
   };
@@ -159,8 +157,15 @@ function buildAutoNumericOptions(data, amount) {
     currencySymbol: "",
     selectOnFocus: false,
     modifyValueOnWheel: false,
-    minimumValue: data.min ?? "-10000000000000",
-    maximumValue: data.max ?? "10000000000000",
+    // The bounds are the server's to check, as in a locale with digits of
+    // its own: AutoNumeric refused a keystroke whose value on the way was
+    // out of range (typing 25 with `min` 18 left the field empty), cut 150
+    // to 15 under `max` 100 and a number to 13 digits under its default
+    // bound, and dropped a typed minus sign whenever the minimum was not
+    // negative. It is given bounds it ignores, the minimum negative.
+    minimumValue: "-10000000000000",
+    maximumValue: "10000000000000",
+    overrideMinMaxLimits: "ignore",
     onInvalidPaste: "clamp",
     digitalGroupSpacing: autoNumericGroupSpacing(data.grouping),
     ...data.formatterOptions,

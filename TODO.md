@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **`min` blocks typing** — AutoNumeric refuses intermediate values outside `data-min`/`data-max` (`min=18` refuses typing 25), and a field with no `:max` caps at 10^13; let the server validate bounds.
-
 * [ ] **Huge-exponent bound raises** — `value_attr/1` writes a `Decimal` `min`/`max` without `representable?`, so `min={Decimal.new(1, 1, 7000)}` raises; float bounds render in exponent form AutoNumeric rejects.
 
 * [ ] **Tests pinned to Localize 1.13.0 error text** — the NaN tests assert `expected: "a finite number"`, which fails on Localize 1.13.1; match the exception and value only.
@@ -30,7 +28,7 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
 * [ ] **Unit picker focus and Enter** — an outside click moves focus to the trigger and Enter in the search box submits the form; a trigger click while open leaks listeners.
 
-* [ ] **Native-digit hook edge cases** — typing before the minus sign drops it, an integer field keeps digits after a decimal separator, and full-width minus signs are not recognised.
+* [ ] **Native-digit hook edge cases** — typing before the minus sign drops it, an integer field keeps digits after a decimal separator (check AutoNumeric pastes too), and full-width minus signs are not recognised.
 
 * [ ] **Smaller render defects** — `Decimal` 0E+5 renders `data-amount="000000"`, a step below JS precision passes validation, and a missing `category` raises `KeyError`.
 
@@ -39,6 +37,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; check `json_polyfill` resolution from the built package on OTP 26.
 
 ## Done
+
+* [x] **`min` blocks typing** — AutoNumeric gets bounds it ignores (`overrideMinMaxLimits: "ignore"`, minimum negative), so nothing typed is refused or changed; `empty_input_behavior` loses `:min` and `:max`. 2026-12-09, v0.4.0.
 
 * [x] **Floats changed on render** — a float is formatted as its `Decimal`, the number `data-amount` carries. 2026-12-09, v0.4.0.
 

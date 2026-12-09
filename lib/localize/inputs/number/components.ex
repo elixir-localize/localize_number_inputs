@@ -48,10 +48,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     with the caret kept in place. It reads digits typed in the
     locale's script, in Latin, in Arabic-Indic and in Extended
     Arabic-Indic, so a Persian field takes input from an Arabic
-    keyboard, and writes them in the locale's script. It does not
-    clamp to `:min` and `:max` as AutoNumeric does; the validator
-    reports a value outside them. In a locale that writes Latin
-    digits AutoNumeric formats the field as before.
+    keyboard, and writes them in the locale's script. In a locale
+    that writes Latin digits AutoNumeric formats the field as
+    before. Neither stops the user typing a value outside `:min`
+    and `:max`, or changes it: the validator reports it.
 
     The submitted text is in the locale's digits, which
     `Localize.Inputs.Number.Parser.parse_number/2` reads back with
@@ -173,7 +173,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     * `:integer` — when `true`, accept integers only and emit
       `inputmode="numeric"`.
 
-    * `:min`, `:max` — value bounds.
+    * `:min`, `:max` — value bounds, for
+      `Localize.Inputs.Number.Validator` to check. The field lets
+      the user type a value outside them, as `2` on the way to `25`
+      with `min={18}`, and never changes it.
 
     * `:decimals` — maximum fractional digits the user can type.
       A value with more is shown with all its digits, never
@@ -585,16 +588,6 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # blank: no form can submit one, Localize formats them as "NaN"
     # or "∞", which would not parse back, and Decimal will not write
     # out the widest.
-    # A float is formatted as the `Decimal` its shortest representation
-    # writes, the number `data-amount` carries: Localize formats a float
-    # to 15 significant digits, so 123456789.12345679 showed as
-    # 123,456,789.1234568 and a form submitted without the hook saved it.
-    defp format_value(value, language_tag) when is_float(value) do
-      value
-      |> Decimal.from_float()
-      |> format_value(language_tag)
-    end
-
     defp format_value(value, language_tag) when is_number(value) or is_struct(value, Decimal) do
       if Localize.Inputs.Number.Parser.representable?(value) do
         format_number(value, language_tag)
@@ -629,12 +622,24 @@ if Code.ensure_loaded?(Phoenix.Component) and
       0
     end
 
+    defp fraction_digits(value) when is_float(value) do
+      value
+      |> Decimal.from_float()
+      |> fraction_digits()
+    end
+
     defp plain_amount(%Decimal{} = value) do
       Localize.Inputs.Number.Parser.to_canonical(value)
     end
 
     defp plain_amount(value) when is_integer(value) do
       Integer.to_string(value)
+    end
+
+    defp plain_amount(value) when is_float(value) do
+      value
+      |> Decimal.from_float()
+      |> Decimal.to_string(:normal)
     end
 
     # A bound or `:decimals` renders as text. The component is

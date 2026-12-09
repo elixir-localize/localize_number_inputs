@@ -11,12 +11,12 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   behaves while the user types — which key types a decimal
   separator, whether the decimals are padded, what focus selects —
   but not what the field writes: the decimal and group separators,
-  the digit grouping, the minus sign, the number of decimals and
-  the bounds always come from the locale and the `:decimals`,
-  `:integer`, `:min` and `:max` attributes, so the server reads the
-  submitted number back with the same locale it wrote it in. Those
-  settings are not formatter options, and naming one is an unknown
-  option.
+  the digit grouping, the minus sign and the number of decimals
+  always come from the locale and the `:decimals` and `:integer`
+  attributes, so the server reads the submitted number back with
+  the same locale it wrote it in. AutoNumeric does not enforce
+  `:min` and `:max`, which the validator checks. Those settings are
+  not formatter options, and naming one is an unknown option.
 
   A field the hook formats with the locale's own digits, rather
   than with AutoNumeric, ignores the formatter options.
@@ -79,9 +79,8 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     default is AutoNumeric's.
 
   * `:empty_input_behavior` — what an empty field shows: `:focus`,
-    `:press`, `:always`, `:zero`, `:min`, `:max` or `:null`.
-    AutoNumeric rejects `:zero` when `:min` is above zero or `:max`
-    below it. The default is AutoNumeric's.
+    `:press`, `:always`, `:zero` or `:null`. The default is
+    AutoNumeric's.
 
   * `:leading_zero` — `:allow`, `:deny` or `:keep`. The default is
     AutoNumeric's.
@@ -132,8 +131,6 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     press: "press",
     always: "always",
     zero: "zero",
-    min: "min",
-    max: "max",
     null: "null"
   }
 
@@ -168,7 +165,7 @@ defmodule Localize.Inputs.Number.FormatterOptions do
       {"upDownStep", :step, "a positive number of at most 6144 digits or :progressive"},
     empty_input_behavior:
       {"emptyInputBehavior", {:enum, @empty_input_behaviors},
-       ":focus, :press, :always, :zero, :min, :max or :null"},
+       ":focus, :press, :always, :zero or :null"},
     leading_zero: {"leadingZero", {:enum, @leading_zeros}, ":allow, :deny or :keep"},
     on_invalid_paste:
       {"onInvalidPaste", {:enum, @invalid_paste_behaviors},
