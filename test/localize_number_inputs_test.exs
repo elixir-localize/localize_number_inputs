@@ -69,6 +69,29 @@ defmodule Localize.NumberInputsTest do
       end
     end
 
+    test "reads a minus sign with a direction mark before, after or around it" do
+      texts = [
+        "\u200E-45",
+        "\u200F-45",
+        "\u061C-45",
+        "-\u200E45",
+        "\u200E\u221245",
+        "\u200E-45\u200E"
+      ]
+
+      for locale <- [:he, :"ar-u-nu-latn", :ur, :"fa-u-nu-latn", :fa, :ar], text <- texts do
+        assert {:ok, number} = Localize.Inputs.Number.Parser.parse_number(text, locale: locale),
+               "#{locale} #{inspect(text)}"
+
+        assert Decimal.equal?(number, -45), "#{locale} #{inspect(text)}"
+
+        assert {:ok, fraction} = Localize.Inputs.Number.Parser.parse_percent(text, locale: locale),
+               "#{locale} #{inspect(text)}"
+
+        assert Decimal.equal?(fraction, Decimal.new("-0.45")), "#{locale} #{inspect(text)}"
+      end
+    end
+
     test "reads pasted dashes as a minus sign" do
       for dash <- ["\u2212", "\u2013", "\u2014"] do
         text = "#{dash}1.234,5"
