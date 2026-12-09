@@ -22,7 +22,6 @@ defmodule Localize.Inputs.Number.Percent do
   alias Localize.Number.Format
   alias Localize.Number.Format.Compiler
   alias Localize.Number.Symbol
-  alias Localize.Number.System
 
   @typedoc """
   Percent display data resolved by `percent_for_locale/1`.
@@ -109,7 +108,7 @@ defmodule Localize.Inputs.Number.Percent do
           {:ok, t()} | {:error, Exception.t()}
   def percent_for_locale(locale \\ nil) do
     with {:ok, language_tag} <- Localize.validate_locale(locale || Localize.get_locale()),
-         {:ok, number_system} <- System.number_system_from_locale(language_tag),
+         {:ok, number_system} <- Localize.Inputs.Number.Symbols.input_number_system(language_tag),
          {:ok, sign} <- percent_sign(language_tag, number_system),
          {:ok, formats} <- Format.formats_for(language_tag, number_system),
          {:ok, tokens} <- positive_tokens(formats),

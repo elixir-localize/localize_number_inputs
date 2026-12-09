@@ -76,4 +76,67 @@ defmodule Localize.Inputs.Number.LocaleDigitsTest do
       assert {:ok, 1234} = Parser.parse_number("۱٬۲۳۴", locale: :fa, integer: true)
     end
   end
+
+  describe "an algorithmic number system" do
+    # These systems write a number as words or letters ("−VII",
+    # "一千二百三十四點五") that cannot be typed or parsed back.
+    @algorithmic ~w(en-u-nu-roman en-u-nu-romanlow zh-u-nu-hant zh-u-nu-hans zh-u-nu-hantfin
+                    ja-u-nu-jpan he-u-nu-hebr hy-u-nu-armn ka-u-nu-geor el-u-nu-grek
+                    am-u-nu-ethi ru-u-nu-cyrl zh-u-nu-traditio ta-u-nu-traditio ja-u-nu-finance)
+
+    test "Symbols reports the Latin digits and the locale's :latn symbols" do
+      for locale <- @algorithmic do
+        assert {:ok, %Symbols{number_system: :latn, digits: "0123456789"}} =
+                 Symbols.number_for_locale(locale),
+               locale
+      end
+
+      assert {:ok, %Symbols{decimal: ",", group: "."}} = Symbols.number_for_locale("el-u-nu-grek")
+    end
+
+    test "number_input, percent_input and unit_input render values that parse back" do
+      for locale <- @algorithmic, value <- ["1234.5", "-7", "0", "0.125", "1234567.5"] do
+        decimal = Decimal.new(value)
+        assigns = %{locale: locale, value: decimal}
+
+        number =
+          rendered_to_string(~H"""
+          <.number_input name="n" value={@value} locale={@locale} />
+          """)
+
+        percent =
+          rendered_to_string(~H"""
+          <.percent_input name="p" value={@value} locale={@locale} />
+          """)
+
+        unit =
+          rendered_to_string(~H"""
+          <.unit_input name="u" value={%{amount: @value, unit: "meter"}} category="length" locale={@locale} />
+          """)
+
+        for html <- [number, percent, unit] do
+          assert html =~ ~s|data-digits="0123456789"|, "#{locale} #{value}"
+          assert html =~ ~s|data-number-system="latn"|, "#{locale} #{value}"
+        end
+
+        assert {:ok, read} = Parser.parse_number(input_value(number), locale: locale)
+        assert Decimal.equal?(read, decimal), "number_input #{locale} #{value}"
+
+        assert {:ok, read} = Parser.parse_percent(input_value(percent), locale: locale)
+        assert Decimal.equal?(read, decimal), "percent_input #{locale} #{value}"
+
+        assert {:ok, read} = Parser.parse_number(input_value(unit), locale: locale)
+        assert Decimal.equal?(read, decimal), "unit_input #{locale} #{value}"
+      end
+    end
+  end
+
+  defp input_value(html) do
+    [value] =
+      Regex.run(~r/<input(?![^>]*type="hidden")[^>]* value="([^"]*)"/, html,
+        capture: :all_but_first
+      )
+
+    value
+  end
 end

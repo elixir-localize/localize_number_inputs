@@ -600,13 +600,25 @@ if Code.ensure_loaded?(Phoenix.Component) and
       {"", nil}
     end
 
+    # The value is written in the input's number system, which is
+    # `:latn` where the locale's own is algorithmic: `en-u-nu-roman`
+    # wrote −7 as "−VII" and `zh-u-nu-hant` 1234.5 as words, neither of
+    # which can be typed or parsed back.
     defp format_number(value, language_tag, format_options \\ []) do
       options =
-        [locale: language_tag, max_fractional_digits: fraction_digits(value)] ++ format_options
+        [locale: language_tag, max_fractional_digits: fraction_digits(value)] ++
+          number_system_option(language_tag) ++ format_options
 
       case Localize.Number.to_string(value, options) do
         {:ok, formatted} -> {formatted, plain_amount(value)}
         {:error, _} -> {"", nil}
+      end
+    end
+
+    defp number_system_option(language_tag) do
+      case Symbols.input_number_system(language_tag) do
+        {:ok, number_system} -> [number_system: number_system]
+        {:error, _exception} -> []
       end
     end
 

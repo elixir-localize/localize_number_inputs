@@ -15,6 +15,12 @@ defmodule Localize.Inputs.Number.Symbols do
   Arabic-Indic, Persian, and other non-Latin digit systems work
   out of the box.
 
+  An algorithmic number system (`:roman`, `:hant`, `:hebr`, … as
+  requested by `en-u-nu-roman`, or by `zh-u-nu-traditio`) writes a
+  number as words or letters that cannot be typed and that the
+  parser does not read back, so an input in such a locale uses the
+  Latin digits and the locale's `:latn` symbols instead.
+
   """
 
   alias Localize.Inputs.Number.NoNumberSymbolsError
@@ -33,7 +39,8 @@ defmodule Localize.Inputs.Number.Symbols do
   * `:language_tag` — the full `t:Localize.LanguageTag.t/0`.
 
   * `:number_system` — the active number system (`:latn`,
-    `:arab`, `:arabext`, …).
+    `:arab`, `:arabext`, …), which is `:latn` where the locale's
+    own system is algorithmic.
 
   * `:digits` — the ten digits of the number system, zero to
     nine, as one string (`"0123456789"` for `:latn`,
@@ -116,9 +123,9 @@ defmodule Localize.Inputs.Number.Symbols do
           {:ok, t()} | {:error, Exception.t()}
   def number_for_locale(locale \\ nil) do
     with {:ok, language_tag} <- Localize.validate_locale(locale || Localize.get_locale()),
-         {:ok, number_system} <- System.number_system_from_locale(language_tag),
+         {:ok, number_system} <- input_number_system(language_tag),
+         {:ok, digits} <- System.number_system_digits(number_system),
          {:ok, symbols} <- resolve_symbols(language_tag, number_system),
-         {:ok, digits} <- digits_for(number_system),
          {:ok, decimal} <- symbol_string(symbols.decimal, language_tag, number_system),
          {:ok, group} <- symbol_string(symbols.group, language_tag, number_system),
          {:ok, minus_sign} <- symbol_string(symbols.minus_sign, language_tag, number_system),
@@ -134,6 +141,21 @@ defmodule Localize.Inputs.Number.Symbols do
          minus_sign: minus_sign,
          grouping: grouping.integer
        )}
+    end
+  end
+
+  # The number system an input works in: the locale's own, or `:latn`
+  # where that is algorithmic (`:hant`, `:roman`, …) and has no ten
+  # digits to type. The components, `Percent` and the parsers share it,
+  # so what is rendered is what is read back.
+  @doc false
+  @spec input_number_system(LanguageTag.t()) :: {:ok, atom()} | {:error, Exception.t()}
+  def input_number_system(%LanguageTag{} = language_tag) do
+    with {:ok, number_system} <- System.number_system_from_locale(language_tag) do
+      case System.number_system_digits(number_system) do
+        {:ok, _digits} -> {:ok, number_system}
+        {:error, _exception} -> {:ok, :latn}
+      end
     end
   end
 
@@ -176,16 +198,6 @@ defmodule Localize.Inputs.Number.Symbols do
       locale: language_tag.matched_locale_id,
       number_system: number_system
     )
-  end
-
-  # An algorithmic number system (`:hant`, `:roman`, …) has no
-  # ten digits; the hook then works in Latin digits, as
-  # AutoNumeric does.
-  defp digits_for(number_system) do
-    case System.number_system_digits(number_system) do
-      {:ok, digits} -> {:ok, digits}
-      {:error, _} -> {:ok, "0123456789"}
-    end
   end
 
   # Number-symbol fields are either a plain binary or a map of

@@ -20,6 +20,8 @@
 
 ### Fixed
 
+* In a locale whose number system is algorithmic (`en-u-nu-roman`, `zh-u-nu-hant`, `zh-u-nu-traditio`), the inputs write and the parsers read Latin digits with the locale's `:latn` symbols, where they rendered `−VII` or words that could not be parsed back.
+
 * `unit_picker/1` and `unit_input/1` replace invalid UTF-8 in `current`, `default_unit`, `placeholder` and `category`, so a unit taken from the request (`?unit=%FF`) no longer crashes LiveView's render.
 
 * Whitespace or direction marks alone are blank in both parsers and every validator, so `parse_number("  ")` is `{:ok, nil}` as `parse_percent/2` was, and a blank required value reports `:required`, not `:number`.

@@ -40,7 +40,9 @@ defmodule Localize.Inputs.Number.Parser do
 
   * `:number_system` — restricts the digits read to one number
     system, such as `:latn` or `:arabext`. By default a decimal
-    digit of any system is read.
+    digit of any system is read, except in a locale whose number
+    system is algorithmic (`en-u-nu-roman`, `zh-u-nu-traditio`),
+    which is read as `:latn`, as the inputs write it.
 
   * `:grouping` — `:sizes`, the default, refuses a group separator
     that does not stand where the locale groups digits, so a
@@ -116,7 +118,9 @@ defmodule Localize.Inputs.Number.Parser do
 
   * `:number_system` — restricts the digits read to one number
     system, such as `:latn` or `:arabext`. By default a decimal
-    digit of any system is read.
+    digit of any system is read, except in a locale whose number
+    system is algorithmic (`en-u-nu-roman`, `zh-u-nu-traditio`),
+    which is read as `:latn`, as the inputs write it.
 
   * `:grouping` — `:sizes`, the default, refuses a group separator
     that does not stand where the locale groups digits, so a
@@ -294,15 +298,14 @@ defmodule Localize.Inputs.Number.Parser do
     if blank?(string) do
       {:ok, nil}
     else
-      parser_options =
-        options
-        |> localize_options()
-        |> Keyword.put(:number, number_kind(options))
-
-      string
-      |> normalize()
-      |> Localize.Number.Parser.parse(parser_options)
-      |> reject_non_finite(string)
+      with {:ok, parser_options} <- localize_options(options) do
+        string
+        |> normalize()
+        |> Localize.Number.Parser.parse(
+          Keyword.put(parser_options, :number, number_kind(options))
+        )
+        |> reject_non_finite(string)
+      end
     end
   end
 
@@ -322,16 +325,17 @@ defmodule Localize.Inputs.Number.Parser do
     if blank?(string) do
       {:ok, nil}
     else
-      parser_options =
-        options
-        |> localize_options()
-        |> Keyword.put(:number, :decimal)
-        |> Keyword.put(:format, :percent)
+      with {:ok, parser_options} <- localize_options(options) do
+        parser_options =
+          parser_options
+          |> Keyword.put(:number, :decimal)
+          |> Keyword.put(:format, :percent)
 
-      string
-      |> normalize()
-      |> Localize.Number.Parser.parse(parser_options)
-      |> reject_non_finite(string)
+        string
+        |> normalize()
+        |> Localize.Number.Parser.parse(parser_options)
+        |> reject_non_finite(string)
+      end
     end
   end
 
@@ -343,10 +347,40 @@ defmodule Localize.Inputs.Number.Parser do
   # Groups are checked against the sizes the locale writes, so a mistyped
   # decimal separator is refused rather than read as a group separator:
   # "12.50" in `de` is not 1250. `grouping: nil` reads groups leniently.
+  # The locale is validated once, here.
   defp localize_options(options) do
-    options
-    |> Keyword.take([:locale, :number_system, :grouping])
-    |> Keyword.put_new(:grouping, :sizes)
+    locale = Keyword.get(options, :locale) || Localize.get_locale()
+
+    with {:ok, language_tag} <- Localize.validate_locale(locale) do
+      {:ok,
+       options
+       |> Keyword.take([:number_system, :grouping])
+       |> Keyword.put(:locale, language_tag)
+       |> Keyword.put_new(:grouping, :sizes)
+       |> Keyword.put_new_lazy(:number_system, fn -> latn_for_algorithmic(language_tag) end)
+       |> Keyword.reject(fn {_key, value} -> is_nil(value) end)}
+    end
+  end
+
+  # An input in a locale whose number system is algorithmic (`:roman`,
+  # `:hant`, …) is written in Latin digits with the locale's `:latn`
+  # symbols and grouping (see `Symbols.input_number_system/1`), so it
+  # is read the same way: under the algorithmic system's own patterns
+  # the group sizes differ, and `ta-u-nu-traditio` refused "1,23,450".
+  # A numeric system is not named, so a decimal digit of any system is
+  # still read.
+  defp latn_for_algorithmic(language_tag) do
+    case Localize.Number.System.number_system_from_locale(language_tag) do
+      {:ok, number_system} -> latn_unless_numeric(number_system)
+      {:error, _exception} -> nil
+    end
+  end
+
+  defp latn_unless_numeric(number_system) do
+    case Localize.Number.System.number_system_digits(number_system) do
+      {:ok, _digits} -> nil
+      {:error, _exception} -> :latn
+    end
   end
 
   # NaN and Infinity are not numbers a form can submit: Ecto
