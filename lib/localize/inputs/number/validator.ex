@@ -7,6 +7,7 @@ defmodule Localize.Inputs.Number.Validator do
 
   """
 
+  alias Localize.Inputs.Number.Parser
   alias Localize.Inputs.ValidationError
 
   @doc """
@@ -48,6 +49,9 @@ defmodule Localize.Inputs.Number.Validator do
     `Localize.Inputs.Number.Changeset.validate_number/3` unpacks the
     entries into per-field changeset errors.
 
+  * `{:error, %Localize.InvalidValueError{}}` when `options` is not
+    a keyword list.
+
   ### Examples
 
       iex> Localize.Inputs.Number.Validator.validate_number(Decimal.new("5"), min: 1, max: 10)
@@ -64,14 +68,15 @@ defmodule Localize.Inputs.Number.Validator do
       [{:required, "is required"}]
 
   """
-  @spec validate_number(term(), Keyword.t()) :: :ok | {:error, ValidationError.t()}
+  @spec validate_number(term(), Keyword.t()) ::
+          :ok | {:error, ValidationError.t() | Localize.InvalidValueError.t()}
   def validate_number(value, options \\ []) do
-    errors =
+    with :ok <- Parser.check_options(options) do
       []
       |> check_number(value, options)
       |> Enum.reverse()
-
-    to_result(errors)
+      |> to_result()
+    end
   end
 
   @doc """
@@ -115,6 +120,9 @@ defmodule Localize.Inputs.Number.Validator do
     `validate_number/2` returns them, the bounds in the messages
     being percent figures.
 
+  * `{:error, %Localize.InvalidValueError{}}` when `options` is not
+    a keyword list.
+
   ### Examples
 
       iex> Localize.Inputs.Number.Validator.validate_percent(Decimal.new("0.45"), min: 0, max: 100)
@@ -131,7 +139,8 @@ defmodule Localize.Inputs.Number.Validator do
       [{:decimals, "must have at most 1 fractional digits"}]
 
   """
-  @spec validate_percent(term(), Keyword.t()) :: :ok | {:error, ValidationError.t()}
+  @spec validate_percent(term(), Keyword.t()) ::
+          :ok | {:error, ValidationError.t() | Localize.InvalidValueError.t()}
   def validate_percent(value, options \\ []) do
     value
     |> percent_figure()
@@ -177,6 +186,9 @@ defmodule Localize.Inputs.Number.Validator do
     amount-validation errors plus a `{:unit, "..."}` error if
     the unit is missing or not in the category.
 
+  * `{:error, %Localize.InvalidValueError{}}` when `options` is not
+    a keyword list.
+
   ### Examples
 
       iex> Localize.Inputs.Number.Validator.validate_unit(
@@ -202,18 +214,19 @@ defmodule Localize.Inputs.Number.Validator do
       true
 
   """
-  @spec validate_unit(term(), Keyword.t()) :: :ok | {:error, ValidationError.t()}
+  @spec validate_unit(term(), Keyword.t()) ::
+          :ok | {:error, ValidationError.t() | Localize.InvalidValueError.t()}
   def validate_unit(value, options \\ []) do
-    category = Keyword.get(options, :category)
-    {amount, unit} = amount_and_unit(value)
+    with :ok <- Parser.check_options(options) do
+      category = Keyword.get(options, :category)
+      {amount, unit} = amount_and_unit(value)
 
-    errors =
       []
       |> check_number(amount, options)
       |> check_unit(unit, category, options)
       |> Enum.reverse()
-
-    to_result(errors)
+      |> to_result()
+    end
   end
 
   # The percent figure of a fraction, exactly: 0.29 is 29. A NaN, an

@@ -24,6 +24,8 @@
 
 * `number_input/1`, `percent_input/1`, `unit_input/1` and `Parser.to_canonical/1` no longer raise on a value of more than 6144 digits, such as `1e6200`: the inputs render it blank and `to_canonical/1` returns `nil`.
 
+* Options that are not a keyword list (`parse_percent("45", :x)`, `validate_percent(value, %{max: 1})`) return `Localize.InvalidValueError` from the parsers, validators and `Unit.unit_for_locale/2` instead of raising, and add an `:options` error in the changeset functions.
+
 * The validators and `Changeset.validate_number/3` and `validate_percent/3` report a value that is not a number as `:number`, where they compared it as zero and could pass it.
 
 * A field formatted by AutoNumeric can now be removed, or switched to a locale with digits of its own, after LiveView has patched its form; before, AutoNumeric threw and stayed attached.

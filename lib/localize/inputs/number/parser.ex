@@ -47,8 +47,9 @@ defmodule Localize.Inputs.Number.Parser do
   * `{:error, Exception.t()}` when the string is not a number in
     the locale (a binary that is not valid UTF-8, and a word such
     as `"NaN"` or `"Infinity"`, is a `Localize.InvalidValueError`,
-    as other text is), the locale is not valid, or the input is not
-    a string.
+    as other text is), the locale is not valid, the input is not a
+    string, or `options` is not a keyword list (a
+    `Localize.InvalidValueError`).
 
   ### Examples
 
@@ -67,34 +68,10 @@ defmodule Localize.Inputs.Number.Parser do
   """
   @spec parse_number(String.t() | nil, Keyword.t()) ::
           {:ok, Decimal.t() | integer() | nil} | {:error, Exception.t()}
-  def parse_number(string, options \\ [])
-
-  def parse_number(nil, _options) do
-    {:ok, nil}
-  end
-
-  def parse_number("", _options) do
-    {:ok, nil}
-  end
-
-  def parse_number(string, options) when is_binary(string) do
-    parser_options =
-      options
-      |> Keyword.take([:locale, :number_system])
-      |> Keyword.put(:number, number_kind(options))
-
-    string
-    |> normalize()
-    |> Localize.Number.Parser.parse(parser_options)
-    |> reject_non_finite(string)
-  end
-
-  # Anything other than nil/binary: reject cleanly. Catches the
-  # garbage-input case (atoms, maps, structs) without crashing
-  # the caller — rule 2 from CLAUDE.md.
-  def parse_number(other, _options) do
-    {:error,
-     ArgumentError.exception("parse_number/2 expects a binary or nil; got #{inspect(other)}")}
+  def parse_number(string, options \\ []) do
+    with :ok <- check_options(options) do
+      number_from(string, options)
+    end
   end
 
   @doc """
@@ -130,8 +107,9 @@ defmodule Localize.Inputs.Number.Parser do
   * `{:error, Exception.t()}` when the string is not a percent in
     the locale (a binary that is not valid UTF-8, and a word such
     as `"NaN"` or `"Infinity"`, is a `Localize.InvalidValueError`,
-    as other text is), the locale is not valid, or the input is not
-    a string.
+    as other text is), the locale is not valid, the input is not a
+    string, or `options` is not a keyword list (a
+    `Localize.InvalidValueError`).
 
   ### Examples
 
@@ -150,33 +128,10 @@ defmodule Localize.Inputs.Number.Parser do
   """
   @spec parse_percent(String.t() | nil, Keyword.t()) ::
           {:ok, Decimal.t() | nil} | {:error, Exception.t()}
-  def parse_percent(string, options \\ [])
-
-  def parse_percent(nil, _options) do
-    {:ok, nil}
-  end
-
-  def parse_percent(string, options) when is_binary(string) do
-    normalized = normalize(string)
-
-    if normalized == "" do
-      {:ok, nil}
-    else
-      parser_options =
-        options
-        |> Keyword.take([:locale, :number_system])
-        |> Keyword.put(:number, :decimal)
-        |> Keyword.put(:format, :percent)
-
-      normalized
-      |> Localize.Number.Parser.parse(parser_options)
-      |> reject_non_finite(string)
+  def parse_percent(string, options \\ []) do
+    with :ok <- check_options(options) do
+      percent_from(string, options)
     end
-  end
-
-  def parse_percent(other, _options) do
-    {:error,
-     ArgumentError.exception("parse_percent/2 expects a binary or nil; got #{inspect(other)}")}
   end
 
   @doc """
@@ -256,6 +211,24 @@ defmodule Localize.Inputs.Number.Parser do
   end
 
   @doc false
+  # Options must be a proper keyword list. Anything else (a map, an
+  # atom, a list of other terms, an improper list) is an error the
+  # caller can see, never a raise from `Keyword` and never silently
+  # ignored. Shared by the validators and `Unit.unit_for_locale/2`.
+  @spec check_options(term()) :: :ok | {:error, Localize.InvalidValueError.t()}
+  def check_options(options) do
+    if Keyword.keyword?(options) do
+      :ok
+    else
+      {:error,
+       Localize.InvalidValueError.exception(
+         value: options,
+         expected: "a keyword list of options"
+       )}
+    end
+  end
+
+  @doc false
   # Map pasted dashes to a minus sign and trim. Pure, no locale
   # awareness. A binary that is not valid UTF-8 is returned as it
   # is: the accounting-parentheses regex raises on one, and
@@ -274,6 +247,61 @@ defmodule Localize.Inputs.Number.Parser do
     else
       string
     end
+  end
+
+  defp number_from(nil, _options) do
+    {:ok, nil}
+  end
+
+  defp number_from("", _options) do
+    {:ok, nil}
+  end
+
+  defp number_from(string, options) when is_binary(string) do
+    parser_options =
+      options
+      |> Keyword.take([:locale, :number_system])
+      |> Keyword.put(:number, number_kind(options))
+
+    string
+    |> normalize()
+    |> Localize.Number.Parser.parse(parser_options)
+    |> reject_non_finite(string)
+  end
+
+  # Anything other than nil/binary: reject cleanly. Catches the
+  # garbage-input case (atoms, maps, structs) without crashing
+  # the caller — rule 2 from CLAUDE.md.
+  defp number_from(other, _options) do
+    {:error,
+     ArgumentError.exception("parse_number/2 expects a binary or nil; got #{inspect(other)}")}
+  end
+
+  defp percent_from(nil, _options) do
+    {:ok, nil}
+  end
+
+  defp percent_from(string, options) when is_binary(string) do
+    normalized = normalize(string)
+
+    if normalized == "" do
+      {:ok, nil}
+    else
+      parser_options =
+        options
+        |> Keyword.take([:locale, :number_system])
+        |> Keyword.put(:number, :decimal)
+        |> Keyword.put(:format, :percent)
+
+      normalized
+      |> Localize.Number.Parser.parse(parser_options)
+      |> reject_non_finite(string)
+    end
+  end
+
+  defp percent_from(other, _options) do
+    {:error,
+     ArgumentError.exception("parse_percent/2 expects a binary or nil; got #{inspect(other)}")}
   end
 
   # NaN and Infinity are not numbers a form can submit: Ecto

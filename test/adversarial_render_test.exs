@@ -22,6 +22,21 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
   @bad_numbers [nil, "", "garbage", :"", %{}, [], "1.2.3.4"] ++ @invalid_utf8
   @bad_bounds [nil, "", "garbage", :"", %{}, "not-a-number"]
 
+  # Options that are not a proper keyword list.
+  @bad_options [
+    :x,
+    nil,
+    42,
+    "max",
+    {:max, 1},
+    %{max: 1},
+    [1, 2],
+    [:max],
+    [{"max", 1}],
+    [{:max, 1}, 3],
+    [{:max, 1} | :tail]
+  ]
+
   describe "number_input/1" do
     test "renders for every adversarial :locale" do
       for locale <- @bad_atoms ++ @bad_strings do
@@ -209,6 +224,48 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
         assert [_, amount] = Regex.run(~r/data-amount="([0-9.]+)"/, html)
         assert byte_size(amount) == 6144
         refute html =~ "\u221E"
+      end
+    end
+  end
+
+  describe "options that are not a keyword list" do
+    test "the parsers, validators and unit_for_locale/2 return a Localize.InvalidValueError" do
+      calls = [
+        &Parser.parse_number("45", &1),
+        &Parser.parse_number(nil, &1),
+        &Parser.parse_percent("45", &1),
+        &Parser.parse_percent("", &1),
+        &Validator.validate_number(Decimal.new(5), &1),
+        &Validator.validate_number(nil, &1),
+        &Validator.validate_percent(Decimal.new("0.5"), &1),
+        &Validator.validate_unit(%{"amount" => "5", "unit" => "meter"}, &1),
+        &Localize.Inputs.Number.Unit.unit_for_locale(:en, &1)
+      ]
+
+      for call <- calls, options <- @bad_options do
+        assert {:error, %Localize.InvalidValueError{value: ^options}} = call.(options),
+               "#{inspect(call)} #{inspect(options)}"
+      end
+    end
+
+    test "the changeset functions add an :options error" do
+      for validate <- [
+            &Localize.Inputs.Number.Changeset.validate_number/3,
+            &Localize.Inputs.Number.Changeset.validate_percent/3
+          ],
+          options <- @bad_options do
+        changeset =
+          {%{}, %{rate: :decimal}}
+          |> Ecto.Changeset.cast(%{"rate" => "0.5"}, [:rate])
+          |> validate.(:rate, options)
+
+        refute changeset.valid?, inspect(options)
+
+        assert [
+                 rate:
+                   {"has validation options that are not a keyword list", [validation: :options]}
+               ] ==
+                 changeset.errors
       end
     end
   end

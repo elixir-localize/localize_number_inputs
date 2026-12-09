@@ -160,8 +160,9 @@ defmodule Localize.Inputs.Number.Unit do
   * `{:ok, t()}` on success.
 
   * `{:error, Exception.t()}` when the locale can't be parsed
-    (`Localize.InvalidLocaleError`) or the category is missing or
-    unknown (`ArgumentError`).
+    (`Localize.InvalidLocaleError`), the category is missing or
+    unknown (`ArgumentError`), or `options` is not a keyword list
+    (`Localize.InvalidValueError`).
 
   ### Examples
 
@@ -181,6 +182,12 @@ defmodule Localize.Inputs.Number.Unit do
   @spec unit_for_locale(LanguageTag.t() | atom() | String.t() | nil, Keyword.t()) ::
           {:ok, t()} | {:error, Exception.t()}
   def unit_for_locale(locale \\ nil, options) do
+    with :ok <- Localize.Inputs.Number.Parser.check_options(options) do
+      unit_info(locale, options)
+    end
+  end
+
+  defp unit_info(locale, options) do
     category = Keyword.get(options, :category)
     selected = Keyword.get(options, :unit)
     include_prefixed = Keyword.get(options, :include_prefixed, false)

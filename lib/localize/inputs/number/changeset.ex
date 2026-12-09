@@ -55,7 +55,9 @@ if Code.ensure_loaded?(Ecto.Changeset) do
 
     ### Returns
 
-    * The changeset, with one error added per failing check.
+    * The changeset, with one error added per failing check, or
+      with one `:options` error when `options` is not a keyword
+      list, so that a mistyped call never passes a value unchecked.
 
     ### Examples
 
@@ -75,6 +77,11 @@ if Code.ensure_loaded?(Ecto.Changeset) do
 
         {:error, %Localize.Inputs.ValidationError{errors: errors}} ->
           add_errors(changeset, field, errors)
+
+        {:error, %Localize.InvalidValueError{}} ->
+          add_errors(changeset, field,
+            options: "has validation options that are not a keyword list"
+          )
       end
     end
 
@@ -110,7 +117,9 @@ if Code.ensure_loaded?(Ecto.Changeset) do
 
     ### Returns
 
-    * The changeset, with one error added per failing check.
+    * The changeset, with one error added per failing check, or
+      with one `:options` error when `options` is not a keyword
+      list, so that a mistyped call never passes a value unchecked.
 
     ### Example
 
@@ -130,6 +139,11 @@ if Code.ensure_loaded?(Ecto.Changeset) do
 
         {:error, %Localize.Inputs.ValidationError{errors: errors}} ->
           add_errors(changeset, field, errors)
+
+        {:error, %Localize.InvalidValueError{}} ->
+          add_errors(changeset, field,
+            options: "has validation options that are not a keyword list"
+          )
       end
     end
 
