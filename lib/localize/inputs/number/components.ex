@@ -1071,7 +1071,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp assign_unit_value(assigns) do
       {amount, unit} = extract_amount_and_unit(assigns.value)
 
-      selected_unit = unit || assigns.default_unit || default_unit(assigns.unit_data)
+      selected_unit = valid_text(unit || assigns.default_unit || default_unit(assigns.unit_data))
       {formatted, plain_amount} = format_value(amount, assigns.language_tag)
 
       assigns
@@ -1296,8 +1296,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
       "unit-picker-#{System.unique_integer([:positive])}"
     end
 
+    # A string attribute is rendered into the page, and LiveView's diff
+    # encoder raises on bytes that are not valid UTF-8, so they are
+    # replaced: a `current` unit taken from the request (`?unit=%FF`)
+    # crashed the picker's render.
     defp string_or_nil(value) when is_binary(value) do
-      value
+      String.replace_invalid(value)
     end
 
     defp string_or_nil(_value) do

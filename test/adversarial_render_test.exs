@@ -142,7 +142,14 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
         {:percent_input, [value: "1\xFF"]},
         {:unit_input, [value: "1\xFF"]},
         {:unit_input, [value: %{"amount" => "1\xFF", "unit" => "meter"}]},
-        {:unit_input, [value: %{"amount" => "1", "unit" => "met\xFFer"}]}
+        {:unit_input, [value: %{"amount" => "1", "unit" => "met\xFFer"}]},
+        # `current` and `default_unit` reached the page unchanged, and
+        # LiveView's diff encoder raises on invalid bytes.
+        {:unit_input, [value: %{"amount" => "1"}, default_unit: "met\xFFer"]},
+        {:unit_picker, [current: "met\xFFer"]},
+        {:unit_picker, [current: "met\xFFer", variant: :sheet]},
+        {:unit_picker, [current: "meter", category: "len\xFFgth"]},
+        {:number_input, [value: "1", placeholder: "\xFF"]}
       ]
 
       for {component, overrides} <- cases do

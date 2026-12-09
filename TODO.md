@@ -6,7 +6,9 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **`unit_picker` renders invalid UTF-8** — `current` is not passed through `String.replace_invalid/1`, so LiveView's diff encoder raises.
+* [ ] **Dropped formatter options stick** — the hook's `hook.an.update(options)` merges into AutoNumeric's settings, so a patch that drops a formatter option keeps its old value (money_input reproduced it for `emptyInputBehavior`, `showOnlyNumbersOnFocus`, `leadingZero`, `wheelStep`); fill every `FORMATTER_OPTIONS` key from `getDefaultConfig()` first, as money_input does.
+
+* [ ] **Parenthesis as decimal alternative** — `FormatterOptions` accepts `(` or `)` as `:decimal_character_alternative`, but the paste rewrite reads `(45)` as negative; exclude them (`~r/^[\p{Pd}+\x{2212}()]$/u`), as money_input now does.
 
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`).
 
@@ -20,13 +22,15 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
 * [ ] **Documentation** — `include_prefixed` promises units it does not add, the `1e7000` example cannot be built, the bound-typo moduledoc claim is wrong, `:all_units` sort is misdescribed, `FormatterOptionsError` missing from the CHANGELOG, dead JS code.
 
-* [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; check `json_polyfill` resolution from the built package on OTP 26.
+* [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; `maybe_json_polyfill/0` decides the published package's dependencies by the publishing machine's OTP (money_input moved it to `only: [:dev, :test]` with a README note for OTP 26; `FormatterOptions.encode/1` calls `:json` at runtime, so decide with that in mind).
 
 ## Blocked
 
 * [ ] **Lumen fails its own category** — Localize lists lumen under `"luminous-flux"` but `unit_category/1` says `"luminous-intensity"`; reported to the Localize session (shared notes `localize-unit-categories.md`). Remove the `upstream` exclusion in the picker sweep test once fixed.
 
 ## Done
+
+* [x] **`unit_picker` renders invalid UTF-8** — `string_or_nil/1` and the selected unit go through `String.replace_invalid/1`; 14 request-sourced positions render valid UTF-8. 2026-12-09, v0.4.0.
 
 * [x] **Blank input inconsistent** — `Parser.blank?/1` (whitespace and bidi controls) backs both parsers, the validators' amount and the unit check. 2026-12-09, v0.4.0.
 
