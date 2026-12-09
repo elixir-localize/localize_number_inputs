@@ -149,6 +149,33 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe "a value of NaN or Infinity" do
+    test "typed text renders as typed" do
+      for component <- [:number_input, :percent_input, :unit_input],
+          text <- ["NaN", "-Infinity", "inf"] do
+        html = render_html(component, value: text)
+        assert html =~ ~s(value="#{text}"), "#{component} #{text}"
+      end
+    end
+
+    test "a Decimal value renders blank" do
+      for value <- [Decimal.new("NaN"), Decimal.new("Infinity"), Decimal.new("-Infinity")],
+          {component, overrides} <- [
+            {:number_input, [value: value]},
+            {:percent_input, [value: value]},
+            {:unit_input, [value: value]},
+            {:unit_input, [value: %{"amount" => value, "unit" => "meter"}]}
+          ] do
+        html = render_html(component, overrides)
+        context = "#{component} #{inspect(overrides)}"
+        assert html =~ ~s(value=""), context
+        refute html =~ "NaN", context
+        refute html =~ "\u221E", context
+        refute html =~ "data-amount", context
+      end
+    end
+  end
+
   describe "unit_picker/1" do
     test "renders for every adversarial :locale" do
       for locale <- @bad_atoms ++ @bad_strings do

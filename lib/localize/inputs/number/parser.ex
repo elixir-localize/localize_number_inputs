@@ -40,9 +40,10 @@ defmodule Localize.Inputs.Number.Parser do
   * `{:ok, nil}` for blank input.
 
   * `{:error, Exception.t()}` when the string is not a number in
-    the locale (a binary that is not valid UTF-8 is a
-    `Localize.InvalidValueError`, as other text is), the locale is
-    not valid, or the input is not a string.
+    the locale (a binary that is not valid UTF-8, and a word such
+    as `"NaN"` or `"Infinity"`, is a `Localize.InvalidValueError`,
+    as other text is), the locale is not valid, or the input is not
+    a string.
 
   ### Examples
 
@@ -77,7 +78,10 @@ defmodule Localize.Inputs.Number.Parser do
       |> Keyword.take([:locale, :number_system])
       |> Keyword.put(:number, number_kind(options))
 
-    Localize.Number.Parser.parse(normalize(string), parser_options)
+    string
+    |> normalize()
+    |> Localize.Number.Parser.parse(parser_options)
+    |> reject_non_finite(string)
   end
 
   # Anything other than nil/binary: reject cleanly. Catches the
@@ -119,9 +123,10 @@ defmodule Localize.Inputs.Number.Parser do
   * `{:ok, nil}` for blank input.
 
   * `{:error, Exception.t()}` when the string is not a percent in
-    the locale (a binary that is not valid UTF-8 is a
-    `Localize.InvalidValueError`, as other text is), the locale is
-    not valid, or the input is not a string.
+    the locale (a binary that is not valid UTF-8, and a word such
+    as `"NaN"` or `"Infinity"`, is a `Localize.InvalidValueError`,
+    as other text is), the locale is not valid, or the input is not
+    a string.
 
   ### Examples
 
@@ -158,7 +163,9 @@ defmodule Localize.Inputs.Number.Parser do
         |> Keyword.put(:number, :decimal)
         |> Keyword.put(:format, :percent)
 
-      Localize.Number.Parser.parse(normalized, parser_options)
+      normalized
+      |> Localize.Number.Parser.parse(parser_options)
+      |> reject_non_finite(string)
     end
   end
 
@@ -235,6 +242,28 @@ defmodule Localize.Inputs.Number.Parser do
     else
       string
     end
+  end
+
+  # NaN and Infinity are not numbers a form can submit: Ecto
+  # raises casting either into a `:decimal` field. Localize 1.13.0
+  # reads the words "NaN", "inf" and "Infinity" with
+  # `number: :decimal`, so they are rejected here whatever the
+  # parser accepts.
+  defp reject_non_finite({:ok, %Decimal{} = number} = result, string) do
+    if Decimal.nan?(number) or Decimal.inf?(number) do
+      {:error,
+       Localize.InvalidValueError.exception(
+         value: string,
+         expected: "a finite number",
+         context: inspect(__MODULE__)
+       )}
+    else
+      result
+    end
+  end
+
+  defp reject_non_finite(result, _string) do
+    result
   end
 
   defp number_kind(options) do

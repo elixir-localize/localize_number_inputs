@@ -523,9 +523,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # bytes that are not valid UTF-8 render as U+FFFD, since LiveView
     # cannot JSON-encode a diff that holds them (a URL query such as
     # `?n=1%FF` decodes to one).
-    # A value that cannot be formatted renders blank rather than
-    # crashing the page, as does any value when not even `:en`
-    # validates (`Localize.Inputs.Locale.resolve/1` returns `nil`).
+    # NaN, an infinity, and a value that cannot be formatted render
+    # blank rather than crashing the page, as does any value when not
+    # even `:en` validates (`Localize.Inputs.Locale.resolve/1` returns `nil`).
     defp format_value(_value, nil) do
       {"", nil}
     end
@@ -544,6 +544,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
         {:ok, parsed} -> format_value(parsed, language_tag)
         {:error, _} -> {String.replace_invalid(value), nil}
       end
+    end
+
+    # NaN and the infinities render blank, as in a percent input: no
+    # form can submit one, and the "NaN" or "∞" Localize formats
+    # would not parse back.
+    defp format_value(%Decimal{coef: coef}, _language_tag) when not is_integer(coef) do
+      {"", nil}
     end
 
     # The value keeps its own fraction digits: the locale's standard
