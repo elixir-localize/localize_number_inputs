@@ -449,9 +449,12 @@ function startAutoNumeric(hook) {
   const options = buildAutoNumericOptions(hook.data, amount);
   stopPlainInput(hook);
   input.value = "";
+  hook.anForm = input.form;
+  markFormForStart(hook.anForm);
 
   try {
     hook.an = new AutoNumericCtor(input, options);
+    rememberFormHandler(hook.anForm);
     if (amount !== undefined) hook.an.set(amount);
     hook.options = options;
   } catch (error) {
@@ -573,12 +576,67 @@ function watchFormReset(hook) {
 }
 
 function stopAutoNumeric(hook) {
-  if (hook.an) hook.an.remove();
+  if (hook.an) removeAutoNumeric(hook.an, hook.anForm);
   hook.an = null;
 
   if (hook.onReset) {
     hook.form.removeEventListener("reset", hook.onReset);
     hook.onReset = null;
+  }
+}
+
+// ── AutoNumeric's form marks ─────────────────────────────────────
+//
+// AutoNumeric counts its fields on the parent <form> in
+// `data-an-count` and names the form's submit and reset handlers in
+// `data-an-form-handler`. The server renders neither, so a LiveView
+// patch of the form removes both. AutoNumeric's `remove()` then
+// throws ("The AutoNumeric object count on the form is incoherent")
+// and leaves the field half torn down, and the next field to start
+// attaches a second pair of form handlers. The hook therefore keeps
+// one pair of handlers per form for the form's lifetime: it puts the
+// marks back before each start, so AutoNumeric counts the field
+// instead of attaching new handlers, and before each removal, with
+// a count that keeps the handlers in place.
+const formHandlerNames = new WeakMap();
+
+function rememberFormHandler(form) {
+  if (form && form.dataset.anFormHandler) {
+    formHandlerNames.set(form, form.dataset.anFormHandler);
+  }
+}
+
+function knownFormHandler(form) {
+  const name = formHandlerNames.get(form);
+  const handlers = window.aNFormHandlerMap;
+  if (name === undefined || !handlers || !handlers.has(name)) return null;
+  return name;
+}
+
+function markFormForStart(form) {
+  if (!form) return;
+  const name = knownFormHandler(form);
+  if (name === null) {
+    form.removeAttribute("data-an-count");
+    form.removeAttribute("data-an-form-handler");
+    return;
+  }
+  const count = Number(form.dataset.anCount) || 0;
+  form.dataset.anFormHandler = name;
+  form.dataset.anCount = String(Math.max(1, count));
+}
+
+function removeAutoNumeric(an, form) {
+  const name = form ? knownFormHandler(form) : null;
+  if (name !== null) {
+    const count = Number(form.dataset.anCount) || 0;
+    form.dataset.anFormHandler = name;
+    form.dataset.anCount = String(Math.max(2, count));
+  }
+  try {
+    an.remove();
+  } catch (error) {
+    console.warn("NumberInput: AutoNumeric did not detach cleanly.", error);
   }
 }
 
