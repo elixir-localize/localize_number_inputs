@@ -22,7 +22,7 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
 * [ ] **`unit_picker` renders invalid UTF-8** — `current` is not passed through `String.replace_invalid/1`, so LiveView's diff encoder raises.
 
-* [ ] **Native, traditional and finance locales** — a negative value in a `-u-nu-native`/`-traditio`/`-finance` locale raises and `en-u-nu-finance` renders blank; fixed in Localize 1.13.1, needs regression tests and the requirement raised.
+* [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`).
 
 * [ ] **Algorithmic number systems** — `en-u-nu-roman` and `zh-u-nu-hant` render text (`−VII`) the parser cannot read back; render such locales in Latin digits.
 
@@ -39,8 +39,6 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 ## Done
 
 * [x] **`min` blocks typing** — AutoNumeric gets bounds it ignores (`overrideMinMaxLimits: "ignore"`, minimum negative), so nothing typed is refused or changed; `empty_input_behavior` loses `:min` and `:max`. 2026-12-09, v0.4.0.
-
-* [x] **Floats changed on render** — a float is formatted as its `Decimal`, the number `data-amount` carries. 2026-12-09, v0.4.0.
 
 * [x] **Server parser reads a mistyped decimal as grouping** — the parsers check groups against the locale's sizes (`grouping: nil` for lenient), and `percent_input` groups its figure as the locale writes a percent. 2026-12-09, v0.4.0.
 
