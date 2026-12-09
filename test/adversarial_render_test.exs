@@ -216,9 +216,40 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe ":formatter_options" do
+    test "options that are not options, or have no valid entry, are dropped" do
+      for component <- [:number_input, :percent_input, :unit_input],
+          options <- [
+            "decimal_character_alternative",
+            :allow_decimal_padding,
+            42,
+            {:a, 1},
+            [1, 2],
+            [{"select_on_focus", true}],
+            %{"select_on_focus" => true},
+            ~D[2026-12-09],
+            [decimal_character: ","],
+            [decimal_places: 9, minimum_value: "0"],
+            [select_on_focus: "yes", allow_decimal_padding: -1],
+            %{decimal_character_alternative: "5"}
+          ] do
+        html = render_html(component, formatter_options: options)
+        context = "#{component} formatter_options=#{inspect(options)}"
+
+        assert html =~ ~s(phx-hook="NumberInput"), context
+        refute html =~ "data-formatter-options", context
+      end
+    end
+  end
+
   # ── Helpers ───────────────────────────────────────────────
 
   defp render(component, overrides) do
+    _ = render_html(component, overrides)
+    :ok
+  end
+
+  defp render_html(component, overrides) do
     _ = :__bad__
 
     base_form =
@@ -243,6 +274,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
       decimals: nil,
       placeholder: nil,
       js: true,
+      formatter_options: nil,
       class: nil,
       input_class: nil,
       picker_class: nil,
@@ -275,8 +307,9 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
           )
       end
 
-    _ = rendered |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary()
-    :ok
+    rendered
+    |> Phoenix.HTML.Safe.to_iodata()
+    |> IO.iodata_to_binary()
   end
 
   # A raise fails the test with its own stack trace; the context

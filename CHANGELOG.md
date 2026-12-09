@@ -8,6 +8,8 @@
 
 * `Validator.validate_percent/2` and `Changeset.validate_percent/3` check a percent with bounds and decimals in percent figures (`max: 100`), and `Percent.percent_for_locale/1` gives a locale's sign and its placement.
 
+* `:formatter_options` on `number_input/1`, `percent_input/1` and `unit_input/1` sets AutoNumeric options such as `:decimal_character_alternative` and `:allow_decimal_padding`, which the hook no longer always overrides. `FormatterOptions.validate/1` checks them; the locale's separators, grouping, minus sign and decimals cannot be overridden.
+
 ### Changed
 
 * Requires `localize ~> 1.13`, whose parser reads a percent with `format: :percent`.

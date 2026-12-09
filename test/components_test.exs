@@ -315,6 +315,70 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     end
   end
 
+  describe ":formatter_options" do
+    test "renders no data-formatter-options without them" do
+      refute number_input_html(Decimal.new("1.5"), "da") =~ "data-formatter-options"
+    end
+
+    test "renders them as AutoNumeric's options, leaving the locale's separators alone" do
+      for options <- [
+            [decimal_character_alternative: nil, allow_decimal_padding: true],
+            %{decimal_character_alternative: false, allow_decimal_padding: true}
+          ] do
+        wrapper =
+          Decimal.new("1.5")
+          |> number_input_html("da", %{formatter_options: options})
+          |> tag_with_class("div", "number-input-wrapper")
+
+        assert formatter_options(wrapper) == %{
+                 "allowDecimalPadding" => true,
+                 "decimalCharacterAlternative" => :null
+               }
+
+        assert wrapper =~ ~s(data-decimal=",")
+        assert wrapper =~ ~s(data-group=".")
+      end
+    end
+
+    test "renders only the valid entries" do
+      options = [
+        decimal_character: ",",
+        select_on_focus: "yes",
+        caret_position_on_focus: :end,
+        decimal_character_alternative: ~s(")
+      ]
+
+      wrapper =
+        nil
+        |> number_input_html("en", %{formatter_options: options})
+        |> tag_with_class("div", "number-input-wrapper")
+
+      assert formatter_options(wrapper) == %{
+               "caretPositionOnFocus" => "end",
+               "decimalCharacterAlternative" => ~s(")
+             }
+    end
+
+    test "percent_input/1 and unit_input/1 render them where the hook reads them" do
+      options = %{allow_decimal_padding: :floats}
+
+      percent =
+        Decimal.new("0.45")
+        |> percent_input_html("en", %{formatter_options: options})
+        |> tag_with_class("div", "percent-input-wrapper")
+
+      unit =
+        Decimal.new("1.5")
+        |> unit_input_html("en", %{formatter_options: options})
+        |> tag_with_class("input", "unit-input-field")
+
+      for tag <- [percent, unit] do
+        assert tag =~ ~s(phx-hook="NumberInput")
+        assert formatter_options(tag) == %{"allowDecimalPadding" => "floats"}
+      end
+    end
+  end
+
   # ── helpers ─────────────────────────────────────────────────
 
   defp number_input_tag(value, locale, attrs \\ %{}) do
@@ -364,12 +428,12 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     |> tag_with_class("input", "unit-input-field")
   end
 
-  defp unit_input_html(value, locale) do
+  defp unit_input_html(value, locale, attrs \\ %{}) do
     form = Phoenix.HTML.FormData.to_form(%{"height" => value}, as: :demo)
-    assigns = %{form: form, locale: locale}
+    assigns = %{form: form, locale: locale, attrs: attrs}
 
     to_html(~H"""
-    <Components.unit_input form={@form} field={:height} category="length" locale={@locale} />
+    <Components.unit_input form={@form} field={:height} category="length" locale={@locale} {@attrs} />
     """)
   end
 
@@ -379,6 +443,19 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     to_html(~H"""
     <Components.unit_picker name="unit" current="meter" category="length" locale={@locale} />
     """)
+  end
+
+  # The decoded JSON of a tag's `data-formatter-options`.
+  defp formatter_options(tag) do
+    [_, escaped] = Regex.run(~r/data-formatter-options="([^"]*)"/, tag)
+
+    escaped
+    |> String.replace("&quot;", ~s("))
+    |> String.replace("&#39;", "'")
+    |> String.replace("&lt;", "<")
+    |> String.replace("&gt;", ">")
+    |> String.replace("&amp;", "&")
+    |> :json.decode()
   end
 
   defp to_html(rendered) do

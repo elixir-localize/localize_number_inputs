@@ -53,6 +53,7 @@ function readData(el) {
     min: d.min || null,
     max: d.max || null,
     percent: d.percent || null,
+    formatterOptions: readFormatterOptions(d.formatterOptions),
   };
 }
 
@@ -93,6 +94,47 @@ function amountDecimals(amount) {
 // for the server's validation to report, never rounded.
 // `data-decimals` (else 6, or 0 for an integer field) governs the
 // rest.
+// The AutoNumeric options a caller may set with the component's
+// `:formatter_options` attribute, which the server validates and
+// renders as `data-formatter-options`. Everything else AutoNumeric
+// is given (separators, grouping, minus sign, decimals, bounds)
+// comes from the locale and the component's attributes, so that the
+// server reads back the number the field writes. Any other key is
+// ignored.
+const FORMATTER_OPTIONS = new Set([
+  "decimalCharacterAlternative",
+  "allowDecimalPadding",
+  "alwaysAllowDecimalCharacter",
+  "caretPositionOnFocus",
+  "selectOnFocus",
+  "selectNumberOnly",
+  "modifyValueOnWheel",
+  "wheelStep",
+  "modifyValueOnUpDownArrow",
+  "upDownStep",
+  "emptyInputBehavior",
+  "leadingZero",
+  "onInvalidPaste",
+  "showOnlyNumbersOnFocus",
+  "showWarnings",
+]);
+
+function readFormatterOptions(json) {
+  if (!json) return {};
+  let parsed;
+  try {
+    parsed = JSON.parse(json);
+  } catch (_) {
+    return {};
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  const options = {};
+  for (const [name, value] of Object.entries(parsed)) {
+    if (FORMATTER_OPTIONS.has(name)) options[name] = value;
+  }
+  return options;
+}
+
 function buildAutoNumericOptions(data, amount) {
   const configured = data.decimals ?? (data.integer ? 0 : 6);
   const decimals = Math.max(configured, amountDecimals(amount));
@@ -113,6 +155,7 @@ function buildAutoNumericOptions(data, amount) {
     maximumValue: data.max ?? "10000000000000",
     onInvalidPaste: "clamp",
     digitalGroupSpacing: autoNumericGroupSpacing(data.grouping),
+    ...data.formatterOptions,
   };
 }
 

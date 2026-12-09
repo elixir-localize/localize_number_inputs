@@ -72,7 +72,8 @@ defmodule Localize.NumberInputs.MixProject do
         "Parsing and validation": [
           Localize.Inputs.Number.Parser,
           Localize.Inputs.Number.Validator,
-          Localize.Inputs.Number.Changeset
+          Localize.Inputs.Number.Changeset,
+          Localize.Inputs.Number.FormatterOptions
         ],
         "Locale data": [
           Localize.Inputs.Number.Symbols,
@@ -80,7 +81,8 @@ defmodule Localize.NumberInputs.MixProject do
           Localize.Inputs.Number.Unit
         ],
         Exceptions: [
-          Localize.Inputs.Number.NoNumberSymbolsError
+          Localize.Inputs.Number.NoNumberSymbolsError,
+          Localize.Inputs.Number.FormatterOptionsError
         ]
       ]
     ]

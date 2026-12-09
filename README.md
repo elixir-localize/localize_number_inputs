@@ -113,11 +113,28 @@ Install AutoNumeric with `npm install autonumeric`. It formats fields in locales
 
 Without AutoNumeric the input still works: the server-side parser accepts whatever the user typed on submit. Live formatting and caret preservation are off in that fallback, except in a locale with digits of its own, which the hook formats without AutoNumeric.
 
+### Formatter options
+
+The hook configures AutoNumeric from the locale and the component's attributes. To change how the field behaves while the user types, pass `:formatter_options` to `<.number_input>`, `<.percent_input>` or `<.unit_input>`, a map or keyword list of AutoNumeric options in snake_case:
+
+```heex
+<.number_input
+  form={@form}
+  field={:weight}
+  decimals={2}
+  formatter_options={%{decimal_character_alternative: nil, allow_decimal_padding: true}}
+/>
+```
+
+Here the `.` key no longer types the decimal separator in a locale that writes `1.234,50`, and `1` is shown as `1,00` when the field loses focus. The decimal and group separators, the grouping, the minus sign, the number of decimals and the bounds always come from the locale and the `:decimals`, `:integer`, `:min` and `:max` attributes, so the server reads the number back as it wrote it. [`Localize.Inputs.Number.FormatterOptions`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.FormatterOptions.html) lists the options; an unknown option or an invalid value is left out, and `Localize.Inputs.Number.FormatterOptions.validate/1` says why.
+
 ## Documentation
 
 * **Components** — [`Localize.Inputs.Number.Components`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Components.html) documents every attribute, the hook setup, locale digits and grouping.
 
 * **Percent input** — [`percent_input/1`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Components.html#percent_input/1), [`Parser.parse_percent/2`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Parser.html#parse_percent/2) and [`Changeset.validate_percent/3`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Changeset.html#validate_percent/3).
+
+* **Formatter options** — [`Localize.Inputs.Number.FormatterOptions`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.FormatterOptions.html) lists the AutoNumeric options a caller may set.
 
 * **Changelog** — [CHANGELOG](https://hexdocs.pm/localize_number_inputs/changelog.html).
 

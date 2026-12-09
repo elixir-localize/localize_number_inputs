@@ -92,6 +92,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
       returns `{:ok, nil}` for blanks and `{:error, _}` for
       garbage, never raises.
 
+    * **An unknown or invalid `:formatter_options` entry** — it
+      is left out of `data-formatter-options`, and a value that is
+      not a map or a keyword list renders no attribute.
+
     * **Malformed `:min` / `:max` / `:decimals` bounds** —
       `Localize.Inputs.Number.Validator.validate_number/2`
       uses `Decimal.parse/1` with a `Decimal.new(0)` fallback,
@@ -105,7 +109,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     use Phoenix.Component
     use Localize.Message.Sigils, backend: Localize.Inputs.Gettext
 
-    alias Localize.Inputs.Number.{Percent, Symbols, Unit}
+    alias Localize.Inputs.Number.{FormatterOptions, Percent, Symbols, Unit}
 
     @doc """
     Locale-aware plain-number input.
@@ -171,6 +175,15 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:js` — set to `false` to skip the `phx-hook` attribute.
 
+    * `:formatter_options` — a map or keyword list of AutoNumeric
+      settings for how the field behaves while the user types,
+      such as `%{decimal_character_alternative: nil,
+      allow_decimal_padding: true}`.
+      `Localize.Inputs.Number.FormatterOptions` lists them. An
+      unknown option or an invalid value is left out;
+      `Localize.Inputs.Number.FormatterOptions.validate/1` says
+      why.
+
     * `:class`, `:input_class` — extra classes for the wrapper
       and the input.
 
@@ -184,6 +197,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
         <.number_input form={@form} field={:quantity} integer={true} min={1} max={999} />
         <.number_input form={@form} field={:rating} min={0} max={5} decimals={1} />
         <.number_input name="min_price" value={@filters["min_price"]} />
+
+        <.number_input
+          form={@form}
+          field={:weight}
+          decimals={2}
+          formatter_options={%{decimal_character_alternative: nil, allow_decimal_padding: true}}
+        />
 
     """
     attr(:form, Phoenix.HTML.Form, default: nil)
@@ -199,6 +219,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     attr(:align, :atom, default: :left, values: [:left, :right, :center])
     attr(:placeholder, :string, default: nil)
     attr(:js, :boolean, default: true)
+    attr(:formatter_options, :any, default: nil)
     attr(:class, :string, default: nil)
     attr(:input_class, :string, default: nil)
     attr(:rest, :global, include: ~w(disabled readonly required autofocus))
@@ -224,6 +245,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-decimals={value_attr(@decimals)}
         data-min={value_attr(@min)}
         data-max={value_attr(@max)}
+        data-formatter-options={FormatterOptions.encode(@formatter_options)}
         phx-hook={hook_name(@js)}
         id={"#{@id}-wrapper"}
       >
@@ -306,6 +328,15 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:js` — set to `false` to skip the `phx-hook` attribute.
 
+    * `:formatter_options` — a map or keyword list of AutoNumeric
+      settings for how the field behaves while the user types,
+      such as `%{decimal_character_alternative: nil,
+      allow_decimal_padding: true}`.
+      `Localize.Inputs.Number.FormatterOptions` lists them. An
+      unknown option or an invalid value is left out;
+      `Localize.Inputs.Number.FormatterOptions.validate/1` says
+      why.
+
     * `:class`, `:input_class` — extra classes for the wrapper
       and the input.
 
@@ -333,6 +364,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     attr(:align, :atom, default: :left, values: [:left, :right, :center])
     attr(:placeholder, :string, default: nil)
     attr(:js, :boolean, default: true)
+    attr(:formatter_options, :any, default: nil)
     attr(:class, :string, default: nil)
     attr(:input_class, :string, default: nil)
     attr(:rest, :global, include: ~w(disabled readonly required autofocus))
@@ -359,6 +391,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-decimals={value_attr(@decimals)}
         data-min={value_attr(@min)}
         data-max={value_attr(@max)}
+        data-formatter-options={FormatterOptions.encode(@formatter_options)}
         phx-hook={hook_name(@js)}
         id={"#{@id}-wrapper"}
         dir="ltr"
@@ -685,8 +718,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
       an invalid locale renders with `:en`.
 
     * `:integer`, `:min`, `:max`, `:decimals`, `:align`,
-      `:placeholder`, `:js`, `:class`, `:input_class` — passed
-      through to the underlying `number_input/1`.
+      `:placeholder`, `:js`, `:formatter_options`, `:class`,
+      `:input_class` — as for `number_input/1`.
 
     * `:include_prefixed` — when `true`, the All-units section
       includes SI-prefixed variants (e.g. `decimeter`). The
@@ -730,6 +763,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     attr(:placeholder, :string, default: nil)
     attr(:include_prefixed, :boolean, default: false)
     attr(:js, :boolean, default: true)
+    attr(:formatter_options, :any, default: nil)
     attr(:class, :string, default: nil)
     attr(:input_class, :string, default: nil)
     attr(:picker_class, :string, default: nil)
@@ -771,6 +805,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           data-decimals={value_attr(@decimals)}
           data-min={value_attr(@min)}
           data-max={value_attr(@max)}
+          data-formatter-options={FormatterOptions.encode(@formatter_options)}
           phx-hook={hook_name(@js)}
           {@rest}
         />
