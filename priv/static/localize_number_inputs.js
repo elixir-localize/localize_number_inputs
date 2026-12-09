@@ -1,8 +1,10 @@
 // Localize.Inputs Phoenix LiveView hooks.
 //
-// Exports one hook today:
+// Exports two hooks:
 //
-//   NumberInput — locale-aware live formatting for plain numbers
+//   NumberInput — locale-aware live formatting for plain numbers,
+//                 and for the figure of a percent input
+//   UnitPicker  — the searchable unit-of-measure picker
 //
 // AutoNumeric (https://autonumeric.org/) is a *peer* dependency.
 // Install it in the host app:
@@ -50,6 +52,7 @@ function readData(el) {
     decimals: num(d.decimals),
     min: d.min || null,
     max: d.max || null,
+    percent: d.percent || null,
   };
 }
 
@@ -290,17 +293,76 @@ function paste_sanitize(event) {
   const text = (event.clipboardData || window.clipboardData).getData("text");
   if (!text) return;
   event.preventDefault();
+  insertPaste(event.target, text);
+}
+
+// Write cleaned pasted text over the selection and fire `input`.
+function insertPaste(input, text) {
   const cleaned = text
     .trim()
     .replace(/[\u2212\u2013\u2014]/g, "-")
     .replace(/^\(\s*(.*?)\s*\)$/, "-$1");
-  const input = event.target;
   const start = input.selectionStart || 0;
   const end = input.selectionEnd || 0;
   input.value = input.value.slice(0, start) + cleaned + input.value.slice(end);
   const cursor = start + cleaned.length;
   input.setSelectionRange(cursor, cursor);
   input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+// ── Percent fields ──────────────────────────────────────────
+
+// The percent signs read in every locale besides its own: ASCII,
+// Arabic (U+066A), small (U+FE6A) and fullwidth (U+FF05).
+const PERCENT_SIGNS = /[%\u066a\ufe6a\uff05]/g;
+
+// Pasted text without its percent sign: the locale's own sign
+// (`data-percent`, bidi marks and all) and the common ones. Text
+// with no sign comes back as it is.
+function withoutPercentSign(text, sign) {
+  const own = (sign || "").replace(DIRECTION_MARKS, "");
+  const bare = text.replace(DIRECTION_MARKS, "");
+  const cleaned = (own ? bare.split(own).join("") : bare).replace(PERCENT_SIGNS, "");
+  return cleaned === bare ? text : cleaned.trim();
+}
+
+// A percent field holds the figure and shows the sign beside it,
+// so pasting "45%" or "%45" puts 45 in the field. A capture
+// listener runs before AutoNumeric's own, takes the sign out and
+// hands the cleaned text on: to AutoNumeric as a new paste event,
+// which it reads as it reads any paste, and otherwise written into
+// the field with an `input` event, which the locale-digits
+// formatter and `phx-change` see.
+function watchPercentPaste(hook) {
+  if (hook.onPercentPaste) return;
+  hook.onPercentPaste = (event) => {
+    const text = (event.clipboardData || window.clipboardData)?.getData("text");
+    if (!text) return;
+    const cleaned = withoutPercentSign(text, hook.data.percent);
+    if (cleaned === text) return;
+
+    if (hook.an) {
+      if (typeof DataTransfer !== "function") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const data = new DataTransfer();
+      data.setData("text/plain", cleaned);
+      hook.input.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    } else {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      insertPaste(hook.input, cleaned);
+    }
+  };
+  hook.input.addEventListener("paste", hook.onPercentPaste, true);
+}
+
+function stopPercentPaste(hook) {
+  if (!hook.onPercentPaste) return;
+  hook.input.removeEventListener("paste", hook.onPercentPaste, true);
+  hook.onPercentPaste = null;
 }
 
 // Start AutoNumeric from the plain amount the server renders in
@@ -506,6 +568,7 @@ export const NumberInput = {
     if (!this.input) return;
 
     this.data = readData(this.el);
+    if (this.data.percent) watchPercentPaste(this);
     startField(this);
   },
 
@@ -516,6 +579,7 @@ export const NumberInput = {
   destroyed() {
     stopAutoNumeric(this);
     stopOwnDigits(this);
+    stopPercentPaste(this);
   },
 };
 

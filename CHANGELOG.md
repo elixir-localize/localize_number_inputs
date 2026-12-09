@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.4.0] — Unreleased
+
+### Added
+
+* `percent_input/1` — the user types the figure and the field shows the locale's CLDR percent sign before or after it (`45 %`, `%45`, `۴۵٪`). The value is the fraction: `Parser.parse_percent/2` reads `"45"` back as `Decimal.new("0.45")`, exactly.
+
+* `Validator.validate_percent/2` and `Changeset.validate_percent/3` check a percent with bounds and decimals in percent figures (`max: 100`), and `Percent.percent_for_locale/1` gives a locale's sign and its placement.
+
+### Changed
+
+* Requires `localize ~> 1.13`, whose parser reads a percent with `format: :percent`.
+
 ## [v0.3.0] — 2026-12-07
 
 ### Added

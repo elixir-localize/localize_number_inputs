@@ -3,7 +3,9 @@ defmodule Localize.NumberInputsTest do
 
   doctest Localize.Inputs.Number.Parser
   doctest Localize.Inputs.Number.Validator
+  doctest Localize.Inputs.Number.Changeset
   doctest Localize.Inputs.Number.Symbols
+  doctest Localize.Inputs.Number.Percent
   doctest Localize.Inputs.Number.Unit
   doctest_file("README.md")
 
@@ -61,6 +63,90 @@ defmodule Localize.NumberInputsTest do
         assert {:ok, decimal} = Localize.Inputs.Number.Parser.parse_number(text, locale: :de)
         assert Decimal.equal?(decimal, Decimal.new("-1234.5")), inspect(dash)
       end
+    end
+  end
+
+  describe "Parser.parse_percent/2" do
+    test "reads the figure, with or without the locale's sign, as a fraction" do
+      cases = [
+        {"45", :en, "0.45"},
+        {"45%", :en, "0.45"},
+        {"45 %", :en, "0.45"},
+        {"12,5\u00A0%", :de, "0.125"},
+        {"%45", :tr, "0.45"},
+        {"%\u00A045", :eu, "0.45"},
+        {"\u06F4\u06F5\u066A", :fa, "0.45"},
+        {"\u0664\u0665\u066A\u061C", :"ar-EG", "0.45"},
+        {"45\u200E%\u200E", :ar, "0.45"},
+        {"-45%", :en, "-0.45"},
+        {"(45%)", :en, "-0.45"},
+        {"\u221245 %", :sv, "-0.45"},
+        {"1,234.5%", :en, "12.345"}
+      ]
+
+      for {text, locale, expected} <- cases do
+        assert {:ok, decimal} = Localize.Inputs.Number.Parser.parse_percent(text, locale: locale),
+               "#{locale} #{inspect(text)}"
+
+        assert Decimal.equal?(decimal, Decimal.new(expected)), "#{locale} #{inspect(text)}"
+      end
+    end
+
+    test "divides exactly" do
+      assert {:ok, Decimal.new("0.29")} ==
+               Localize.Inputs.Number.Parser.parse_percent("29", locale: :en)
+
+      assert {:ok, Decimal.new("0.000001")} ==
+               Localize.Inputs.Number.Parser.parse_percent("0.0001", locale: :en)
+    end
+
+    test "returns nil for a blank figure" do
+      for text <- [nil, "", "   "] do
+        assert {:ok, nil} = Localize.Inputs.Number.Parser.parse_percent(text, locale: :en)
+      end
+    end
+
+    test "returns an error for text that is no percent" do
+      for text <- ["%", "45%%", "%45%", "4%5", "forty", "45\u2030"] do
+        assert {:error, _} = Localize.Inputs.Number.Parser.parse_percent(text, locale: :en),
+               inspect(text)
+      end
+    end
+
+    test "returns an error for input that is not a string" do
+      for value <- [45, Decimal.new("45"), :bogus, %{}] do
+        assert {:error, %ArgumentError{}} =
+                 Localize.Inputs.Number.Parser.parse_percent(value, locale: :en)
+      end
+    end
+  end
+
+  describe "Validator.validate_percent/2" do
+    test "checks the bounds and decimals as percent figures" do
+      assert :ok = Localize.Inputs.Number.Validator.validate_percent(Decimal.new("1"), max: 100)
+
+      assert :ok =
+               Localize.Inputs.Number.Validator.validate_percent(Decimal.new("0.455"),
+                 decimals: 1
+               )
+
+      assert :ok = Localize.Inputs.Number.Validator.validate_percent(0.29, max: 29, decimals: 0)
+
+      assert {:error, %{errors: [min: "must be at least 0"]}} =
+               Localize.Inputs.Number.Validator.validate_percent(Decimal.new("-0.01"), min: 0)
+
+      assert {:error, %{errors: [decimals: _]}} =
+               Localize.Inputs.Number.Validator.validate_percent(Decimal.new("0.4555"),
+                 decimals: 1
+               )
+    end
+
+    test "rejects a blank required value and a NaN" do
+      assert {:error, %{errors: [required: _]}} =
+               Localize.Inputs.Number.Validator.validate_percent(nil, required: true)
+
+      assert {:error, %{errors: [number: _]}} =
+               Localize.Inputs.Number.Validator.validate_percent(Decimal.new("NaN"))
     end
   end
 

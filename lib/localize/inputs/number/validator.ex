@@ -71,6 +71,67 @@ defmodule Localize.Inputs.Number.Validator do
   end
 
   @doc """
+  Validates a percent value against bounds, precision, and
+  required-ness.
+
+  The value is a fraction, as
+  `Localize.Inputs.Number.Parser.parse_percent/2` returns it
+  (`0.45`), and the options are percent figures, as
+  `Localize.Inputs.Number.Components.percent_input/1` takes them:
+  `max: 100` is 100%, and `decimals: 1` allows `45.5%`. The value
+  is multiplied by 100 by moving its decimal point, so the checks
+  are exact.
+
+  ### Arguments
+
+  * `value` is a `Decimal`, an integer, a float, or `nil`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:required` — when `true`, `nil` is rejected.
+
+  * `:min` — minimum allowed percent figure.
+
+  * `:max` — maximum allowed percent figure.
+
+  * `:decimals` — maximum number of fractional digits of the
+    percent figure.
+
+  ### Returns
+
+  * `:ok` when every check passes.
+
+  * `{:error, %Localize.Inputs.ValidationError{errors: [{atom(),
+    String.t()}]}}` with one entry per failing check, as
+    `validate_number/2` returns them, the bounds in the messages
+    being percent figures.
+
+  ### Examples
+
+      iex> Localize.Inputs.Number.Validator.validate_percent(Decimal.new("0.45"), min: 0, max: 100)
+      :ok
+
+      iex> {:error, %Localize.Inputs.ValidationError{errors: errors}} =
+      ...>   Localize.Inputs.Number.Validator.validate_percent(Decimal.new("1.5"), max: 100)
+      iex> errors
+      [{:max, "must be at most 100"}]
+
+      iex> {:error, %Localize.Inputs.ValidationError{errors: errors}} =
+      ...>   Localize.Inputs.Number.Validator.validate_percent(Decimal.new("0.4555"), decimals: 1)
+      iex> errors
+      [{:decimals, "must have at most 1 fractional digits"}]
+
+  """
+  @spec validate_percent(term(), Keyword.t()) :: :ok | {:error, ValidationError.t()}
+  def validate_percent(value, options \\ []) do
+    value
+    |> percent_figure()
+    |> validate_number(options)
+  end
+
+  @doc """
   Validates a unit-of-measure form submission.
 
   Accepts the `%{"amount" => ..., "unit" => ...}` map shape that
@@ -147,6 +208,36 @@ defmodule Localize.Inputs.Number.Validator do
       |> Enum.reverse()
 
     to_result(errors)
+  end
+
+  # The percent figure of a fraction, exactly: 0.29 is 29. A NaN, an
+  # infinity and anything that is not a number are left as they are for
+  # `validate_number/2` to report or pass.
+  defp percent_figure(%Decimal{coef: coef, exp: exp} = value) when is_integer(coef) do
+    struct!(value, exp: exp + 2)
+  end
+
+  defp percent_figure(value) when is_integer(value) do
+    value
+    |> Decimal.new()
+    |> percent_figure()
+  end
+
+  defp percent_figure(value) when is_float(value) do
+    value
+    |> Decimal.from_float()
+    |> percent_figure()
+  end
+
+  defp percent_figure(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> percent_figure(decimal)
+      _other -> value
+    end
+  end
+
+  defp percent_figure(value) do
+    value
   end
 
   defp to_result([]) do

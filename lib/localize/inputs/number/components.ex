@@ -3,7 +3,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
   defmodule Localize.Inputs.Number.Components do
     @moduledoc """
     HEEx components for locale-aware number input:
-    `number_input/1`, `unit_input/1` and `unit_picker/1`.
+    `number_input/1`, `percent_input/1`, `unit_input/1` and
+    `unit_picker/1`.
 
     The module is compiled only when the host application
     depends on `:phoenix_live_view` and `:gettext`.
@@ -104,7 +105,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     use Phoenix.Component
     use Localize.Message.Sigils, backend: Localize.Inputs.Gettext
 
-    alias Localize.Inputs.Number.{Symbols, Unit}
+    alias Localize.Inputs.Number.{Percent, Symbols, Unit}
 
     @doc """
     Locale-aware plain-number input.
@@ -243,6 +244,144 @@ if Code.ensure_loaded?(Phoenix.Component) and
       """
     end
 
+    @doc """
+    Locale-aware percent input.
+
+    The user types the figure (`45`) and the field shows the
+    locale's percent sign beside it, on the side and with the
+    spacing of the locale's CLDR percent pattern: `45%` in `en`,
+    `45 %` in `de` and `fr`, `%45` in `tr`, `% 45` in `eu`,
+    `۴۵٪` in `fa`. The sign comes from
+    `Localize.Inputs.Number.Percent.percent_for_locale/1` and is
+    rendered by the server, so it shows with or without the JS
+    hook. The figure formats as `number_input/1` does, through the
+    same `NumberInput` hook.
+
+    The value is a fraction: a value of `0.45` shows as `45`. The
+    form submits the figure as the user saw it, `"45"` or
+    `"45,5"`; read it back as a fraction with
+    `Localize.Inputs.Number.Parser.parse_percent/2`, which also
+    reads a figure typed with the sign (`"45 %"`), and validate it
+    with `Localize.Inputs.Number.Changeset.validate_percent/3`.
+    The hook takes the sign out of pasted text, so pasting `45%`
+    puts `45` in the field.
+
+    ### Arguments
+
+    * `assigns` — see the per-attribute documentation below.
+
+    ### Attributes
+
+    * `:form` — the `Phoenix.HTML.Form` the field belongs to.
+
+    * `:field` — the form field as an atom.
+
+    * `:name` — the input's name, for an input that belongs to
+      no form. Takes precedence over `:form` and `:field`.
+
+    * `:id` — the input's id. Defaults to the form field's id,
+      or one derived from `:name`.
+
+    * `:value` — the value to show. A `Decimal`, an integer or a
+      float is the fraction (`0.45` shows as `45`); a string is
+      text the user typed, which shows as the figure it reads as,
+      or as typed when it is not a percent. Otherwise pulled from
+      `@form[@field]`.
+
+    * `:locale` — display locale, as a string, an atom or a
+      `t:Localize.LanguageTag.t/0`. Defaults to
+      `Localize.get_locale/0`. It is validated once per render;
+      an invalid locale renders with `:en`.
+
+    * `:min`, `:max` — bounds on the figure, so `max={100}` is
+      100%.
+
+    * `:decimals` — maximum fractional digits of the figure:
+      `decimals={1}` allows `45.5%`. A value with more is shown
+      with all its digits, never rounded.
+
+    * `:align` — `:left` (default), `:right`, or `:center`.
+
+    * `:placeholder` — placeholder text.
+
+    * `:js` — set to `false` to skip the `phx-hook` attribute.
+
+    * `:class`, `:input_class` — extra classes for the wrapper
+      and the input.
+
+    ### Returns
+
+    * A `Phoenix.LiveView.Rendered` struct containing the input
+      markup.
+
+    ### Examples
+
+        <.percent_input form={@form} field={:discount} min={0} max={100} />
+        <.percent_input form={@form} field={:tax_rate} decimals={2} />
+        <.percent_input name="growth" value={Decimal.new("0.045")} />
+
+    """
+    attr(:form, Phoenix.HTML.Form, default: nil)
+    attr(:field, :atom, default: nil)
+    attr(:name, :string, default: nil)
+    attr(:id, :string, default: nil)
+    attr(:value, :any, default: nil)
+    attr(:locale, :any, default: nil)
+    attr(:min, :any, default: nil)
+    attr(:max, :any, default: nil)
+    attr(:decimals, :integer, default: nil)
+    attr(:align, :atom, default: :left, values: [:left, :right, :center])
+    attr(:placeholder, :string, default: nil)
+    attr(:js, :boolean, default: true)
+    attr(:class, :string, default: nil)
+    attr(:input_class, :string, default: nil)
+    attr(:rest, :global, include: ~w(disabled readonly required autofocus))
+
+    def percent_input(assigns) do
+      assigns =
+        assigns
+        |> assign_common()
+        |> assign_percent()
+
+      ~H"""
+      <div
+        class={["number-input-wrapper", "percent-input-wrapper", @class]}
+        data-locale-input="number"
+        data-locale={@locale_data.locale}
+        data-decimal={@locale_data.decimal}
+        data-group={@locale_data.group}
+        data-grouping={grouping_attr(@locale_data.grouping)}
+        data-number-system={@locale_data.number_system}
+        data-digits={@locale_data.digits}
+        data-minus={@locale_data.minus_sign}
+        data-percent={@percent.sign}
+        data-percent-position={@percent.position}
+        data-decimals={value_attr(@decimals)}
+        data-min={value_attr(@min)}
+        data-max={value_attr(@max)}
+        phx-hook={hook_name(@js)}
+        id={"#{@id}-wrapper"}
+        dir="ltr"
+      >
+        <span :if={@percent.position == :prefix} class="percent-input-sign">{@percent.sign <> @percent.spacing}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          name={@name}
+          id={@id}
+          value={@formatted_value}
+          data-amount={@plain_amount}
+          class={["number-input-field", "percent-input-field", text_align_class(@align), @input_class]}
+          autocomplete="off"
+          dir="ltr"
+          placeholder={@placeholder}
+          {@rest}
+        />
+        <span :if={@percent.position == :suffix} class="percent-input-sign">{@percent.spacing <> @percent.sign}</span>
+      </div>
+      """
+    end
+
     # ── Internal: shared assigns ──────────────────────────────
 
     defp assign_common(assigns) do
@@ -268,6 +407,67 @@ if Code.ensure_loaded?(Phoenix.Component) and
       assigns
       |> assign(:formatted_value, formatted)
       |> assign(:plain_amount, plain_amount)
+    end
+
+    defp assign_percent(assigns) do
+      percent = safe_percent_for_locale(assigns.language_tag)
+      {formatted, plain_amount} = format_percent_value(assigns.value, assigns.language_tag)
+
+      assigns
+      |> assign(:percent, percent)
+      |> assign(:formatted_value, formatted)
+      |> assign(:plain_amount, plain_amount)
+    end
+
+    # A percent input shows the figure, the value times 100. A string is
+    # text the user typed, the figure with or without the sign: it shows as
+    # the figure it reads as, or as typed when it is no percent, so the
+    # user can correct it. Multiplying moves the decimal point, so the
+    # figure is exact: 0.29 shows as 29, never 28.999999999999996.
+    defp format_percent_value(_value, nil) do
+      {"", nil}
+    end
+
+    defp format_percent_value(value, language_tag) when is_binary(value) do
+      case Localize.Inputs.Number.Parser.parse_percent(value, locale: language_tag) do
+        {:ok, nil} -> {"", nil}
+        {:ok, fraction} -> format_percent_value(fraction, language_tag)
+        {:error, _} -> {value, nil}
+      end
+    end
+
+    defp format_percent_value(value, language_tag) do
+      value
+      |> percent_figure()
+      |> format_value(language_tag)
+    end
+
+    # A whole figure is built on the coefficient, since
+    # `Decimal.to_string/2` writes zero times 100 as "000".
+    defp percent_figure(%Decimal{coef: coef, exp: exp} = value)
+         when is_integer(coef) and exp + 2 > 0 do
+      struct!(value, coef: coef * Integer.pow(10, exp + 2), exp: 0)
+    end
+
+    defp percent_figure(%Decimal{coef: coef, exp: exp} = value) when is_integer(coef) do
+      struct!(value, exp: exp + 2)
+    end
+
+    defp percent_figure(value) when is_integer(value) do
+      value
+      |> Decimal.new()
+      |> percent_figure()
+    end
+
+    defp percent_figure(value) when is_float(value) do
+      value
+      |> Decimal.from_float()
+      |> percent_figure()
+    end
+
+    # NaN, an infinity and anything that is not a number render blank.
+    defp percent_figure(_value) do
+      nil
     end
 
     # Render the value as a pair: the locale-formatted text for the
@@ -845,6 +1045,27 @@ if Code.ensure_loaded?(Phoenix.Component) and
             _ -> struct!(Symbols)
           end
       end
+    end
+
+    defp safe_percent_for_locale(nil) do
+      default_percent()
+    end
+
+    defp safe_percent_for_locale(language_tag) do
+      case Percent.percent_for_locale(language_tag) do
+        {:ok, percent} ->
+          percent
+
+        _ ->
+          case Percent.percent_for_locale(:en) do
+            {:ok, percent} -> percent
+            _ -> default_percent()
+          end
+      end
+    end
+
+    defp default_percent do
+      struct!(Percent, sign: "%", position: :suffix, spacing: "")
     end
 
     defp safe_unit_for_locale(nil, _options) do

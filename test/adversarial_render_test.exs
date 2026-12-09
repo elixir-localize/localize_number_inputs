@@ -55,6 +55,33 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe "percent_input/1" do
+    test "renders for every adversarial :locale" do
+      for locale <- @bad_atoms ++ @bad_strings do
+        assert_no_raise(fn -> render(:percent_input, locale: locale) end,
+          context: "locale=#{inspect(locale)}"
+        )
+      end
+    end
+
+    test "renders for every adversarial :value" do
+      for value <- @bad_numbers ++ [Decimal.new("NaN"), Decimal.new("Infinity"), 1.0e308, -0.0] do
+        assert_no_raise(fn -> render(:percent_input, value: value) end,
+          context: "value=#{inspect(value)}"
+        )
+      end
+    end
+
+    test "renders for every adversarial :min, :max and :decimals" do
+      for bound <- @bad_bounds,
+          attribute <- [:min, :max, :decimals] do
+        assert_no_raise(fn -> render(:percent_input, [{attribute, bound}]) end,
+          context: "#{attribute}=#{inspect(bound)}"
+        )
+      end
+    end
+  end
+
   describe "unit_input/1" do
     test "renders for every adversarial :locale" do
       for locale <- @bad_atoms ++ @bad_strings do
@@ -117,6 +144,27 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe "Parser.parse_percent/2" do
+    test "never raises on adversarial input" do
+      for value <- @bad_numbers ++ ["%", "%%", "45%%", "\u066A\u061C"],
+          locale <- @bad_atoms ++ @bad_strings ++ [:en] do
+        assert {status, _} = Parser.parse_percent(value, locale: locale)
+        assert status in [:ok, :error]
+      end
+    end
+  end
+
+  describe "Validator.validate_percent/2" do
+    test "never raises on adversarial values and bounds" do
+      for value <- [nil, Decimal.new(0), Decimal.new("NaN"), 1, 1.5, "0.5", "garbage", %{}],
+          min <- @bad_bounds,
+          max <- @bad_bounds do
+        result = Validator.validate_percent(value, min: min, max: max, decimals: 2)
+        assert result == :ok or match?({:error, %Localize.Inputs.ValidationError{}}, result)
+      end
+    end
+  end
+
   describe "Validator.validate_number/2" do
     test "never raises on adversarial bounds" do
       for value <- [nil, Decimal.new(0), 1, 1.5, "5", "garbage"],
@@ -130,6 +178,15 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
 
   describe "any attribute" do
     @bad_values [%{}, [1, 2], {:tuple}, 1.5, :garbage, "garbage"]
+
+    test "percent_input renders for adversarial :align, :js, :placeholder and :id" do
+      for attribute <- [:align, :js, :placeholder, :id, :class, :input_class],
+          value <- @bad_values do
+        assert_no_raise(fn -> render(:percent_input, [{attribute, value}]) end,
+          context: "#{attribute}=#{inspect(value)}"
+        )
+      end
+    end
 
     test "number_input renders for adversarial :align, :integer, :js, :placeholder and :id" do
       for attribute <- [:align, :integer, :js, :placeholder, :id, :class, :input_class],
@@ -201,6 +258,9 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
       case component do
         :number_input ->
           Components.number_input(assigns)
+
+        :percent_input ->
+          Components.percent_input(assigns)
 
         :unit_input ->
           Components.unit_input(Map.put(assigns, :field, :unit_input))

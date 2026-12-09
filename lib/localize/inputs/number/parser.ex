@@ -88,6 +88,84 @@ defmodule Localize.Inputs.Number.Parser do
   end
 
   @doc """
+  Parses a locale-formatted percent from a user-typed string and
+  returns its value: `"45"` and `"45 %"` are `0.45`.
+
+  The string is the figure `Localize.Inputs.Number.Components.percent_input/1`
+  submits, with or without the locale's percent sign, which may stand
+  before or after it. The figure is divided by 100 by moving the
+  decimal point, so the value is exact: `"29"` is `Decimal.new("0.29")`.
+
+  ### Arguments
+
+  * `string` is the raw user input.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:locale` — the locale to interpret the string under.
+    Defaults to `Localize.get_locale/0`.
+
+  * `:number_system` — restricts the digits read to one number
+    system, such as `:latn` or `:arabext`. By default a decimal
+    digit of any system is read.
+
+  ### Returns
+
+  * `{:ok, Decimal.t()}`, the value as a fraction.
+
+  * `{:ok, nil}` for blank input.
+
+  * `{:error, Exception.t()}` when the string is not a percent in
+    the locale, the locale is not valid, or the input is not a
+    string.
+
+  ### Examples
+
+      iex> Localize.Inputs.Number.Parser.parse_percent("45", locale: :en)
+      {:ok, Decimal.new("0.45")}
+
+      iex> Localize.Inputs.Number.Parser.parse_percent("12,5 %", locale: :de)
+      {:ok, Decimal.new("0.125")}
+
+      iex> Localize.Inputs.Number.Parser.parse_percent("%45", locale: :tr)
+      {:ok, Decimal.new("0.45")}
+
+      iex> Localize.Inputs.Number.Parser.parse_percent("", locale: :en)
+      {:ok, nil}
+
+  """
+  @spec parse_percent(String.t() | nil, Keyword.t()) ::
+          {:ok, Decimal.t() | nil} | {:error, Exception.t()}
+  def parse_percent(string, options \\ [])
+
+  def parse_percent(nil, _options) do
+    {:ok, nil}
+  end
+
+  def parse_percent(string, options) when is_binary(string) do
+    normalized = normalize(string)
+
+    if normalized == "" do
+      {:ok, nil}
+    else
+      parser_options =
+        options
+        |> Keyword.take([:locale, :number_system])
+        |> Keyword.put(:number, :decimal)
+        |> Keyword.put(:format, :percent)
+
+      Localize.Number.Parser.parse(normalized, parser_options)
+    end
+  end
+
+  def parse_percent(other, _options) do
+    {:error,
+     ArgumentError.exception("parse_percent/2 expects a binary or nil; got #{inspect(other)}")}
+  end
+
+  @doc """
   Normalises a parsed value to its canonical period-decimal
   string form — what a JS-driven form submission expects.
 

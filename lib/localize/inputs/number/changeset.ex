@@ -8,14 +8,21 @@ if Code.ensure_loaded?(Ecto.Changeset) do
         schema "products" do
           field :quantity, :integer
           field :rating,   :decimal
+          field :discount, :decimal
         end
 
         def changeset(product, attrs) do
           product
-          |> Ecto.Changeset.cast(attrs, [:quantity, :rating])
+          |> Ecto.Changeset.cast(attrs, [:quantity, :rating, :discount])
           |> Localize.Inputs.Number.Changeset.validate_number(:quantity, min: 1)
           |> Localize.Inputs.Number.Changeset.validate_number(:rating, min: 0, max: 5, decimals: 1)
+          |> Localize.Inputs.Number.Changeset.validate_percent(:discount, min: 0, max: 100)
         end
+
+    The submitted text is in the user's locale, so parse it before
+    casting: `Localize.Inputs.Number.Parser.parse_number/2` for a
+    number, and `Localize.Inputs.Number.Parser.parse_percent/2` for
+    a percent, which returns the fraction (`"45"` is `0.45`).
 
     """
 
@@ -62,6 +69,60 @@ if Code.ensure_loaded?(Ecto.Changeset) do
       value = Changeset.get_field(changeset, field)
 
       case Validator.validate_number(value, options) do
+        :ok ->
+          changeset
+
+        {:error, %Localize.Inputs.ValidationError{errors: errors}} ->
+          add_errors(changeset, field, errors)
+      end
+    end
+
+    @doc """
+    Validates a percent field, held as a fraction (`0.45`), with
+    the rules from
+    `Localize.Inputs.Number.Validator.validate_percent/2`.
+
+    The options are percent figures, as
+    `Localize.Inputs.Number.Components.percent_input/1` takes
+    them: `max: 100` is 100%.
+
+    ### Arguments
+
+    * `changeset` is an `t:Ecto.Changeset.t/0`.
+
+    * `field` is the field name as an atom.
+
+    * `options` is a keyword list of options forwarded to
+      `Localize.Inputs.Number.Validator.validate_percent/2`.
+
+    ### Options
+
+    * `:required` — when `true`, `nil` is rejected.
+
+    * `:min` — minimum allowed percent figure.
+
+    * `:max` — maximum allowed percent figure.
+
+    * `:decimals` — maximum number of fractional digits of the
+      percent figure.
+
+    ### Returns
+
+    * The changeset, with one error added per failing check.
+
+    ### Example
+
+        iex> changeset = Ecto.Changeset.cast({%{}, %{rate: :decimal}}, %{"rate" => "1.5"}, [:rate])
+        iex> changeset = Localize.Inputs.Number.Changeset.validate_percent(changeset, :rate, max: 100)
+        iex> changeset.errors
+        [rate: {"must be at most 100", [validation: :max]}]
+
+    """
+    @spec validate_percent(Ecto.Changeset.t(), atom(), Keyword.t()) :: Ecto.Changeset.t()
+    def validate_percent(%Changeset{} = changeset, field, options \\ []) do
+      value = Changeset.get_field(changeset, field)
+
+      case Validator.validate_percent(value, options) do
         :ok ->
           changeset
 

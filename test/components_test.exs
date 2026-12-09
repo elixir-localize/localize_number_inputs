@@ -190,6 +190,131 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     end
   end
 
+  describe "percent_input/1" do
+    test "puts the locale's sign on the side its percent pattern does" do
+      cases = [
+        {"en", "suffix", "%"},
+        {"de", "suffix", "\u00A0%"},
+        {"fr", "suffix", "\u00A0%"},
+        {"tr", "prefix", "%"},
+        {"eu", "prefix", "%\u00A0"},
+        {"fa", "suffix", "\u066A"},
+        {"ar-EG", "suffix", "\u066A\u061C"},
+        {"ar", "suffix", "\u200E%\u200E"}
+      ]
+
+      for {locale, position, sign} <- cases do
+        html = percent_input_html(Decimal.new("0.45"), locale)
+        context = "locale=#{locale}"
+
+        assert tag_with_class(html, "div", "percent-input-wrapper") =~
+                 ~s(data-percent-position="#{position}"),
+               context
+
+        assert percent_sign(html) == sign, context
+      end
+    end
+
+    test "places the sign before the input or after it" do
+      tr = percent_input_html(Decimal.new("0.45"), "tr")
+      en = percent_input_html(Decimal.new("0.45"), "en")
+
+      assert tr =~ ~r/percent-input-sign.*<input/su
+      assert en =~ ~r/<input.*percent-input-sign/su
+    end
+
+    test "shows a fraction as its percent figure, exactly" do
+      cases = [
+        {Decimal.new("0.45"), "en", "45", "45"},
+        {Decimal.new("0.4512"), "de", "45,12", "45.12"},
+        {Decimal.new("-0.05"), "en", "-5", "-5"},
+        {Decimal.new("12.5"), "en", "1,250", "1250"},
+        {0.29, "en", "29", "29"},
+        {0.07, "en", "7", "7"},
+        {1, "en", "100", "100"},
+        {0, "en", "0", "0"}
+      ]
+
+      for {value, locale, formatted, plain} <- cases do
+        input = percent_input_tag(value, locale)
+        context = "value=#{inspect(value)} locale=#{locale}"
+
+        assert input =~ ~s(value="#{formatted}"), context
+        assert input =~ ~s(data-amount="#{plain}"), context
+      end
+    end
+
+    test "shows typed text as the figure it reads as" do
+      for {text, locale, formatted} <- [
+            {"45", "en", "45"},
+            {"45 %", "en", "45"},
+            {"%45", "tr", "45"},
+            {"12,5", "de", "12,5"}
+          ] do
+        input = percent_input_tag(text, locale)
+        context = "text=#{inspect(text)} locale=#{locale}"
+
+        assert input =~ ~s(value="#{formatted}"), context
+      end
+    end
+
+    test "shows text that is no percent as typed, with no amount" do
+      input = percent_input_tag("forty", "en")
+
+      assert input =~ ~s(value="forty")
+      refute input =~ "data-amount"
+    end
+
+    test "renders blank for a blank value and for a value that is not a number" do
+      for value <- [nil, "", Decimal.new("NaN"), %{}, :bogus, [1]] do
+        input = percent_input_tag(value, "en")
+
+        assert input =~ ~s(value=""), inspect(value)
+        refute input =~ "data-amount", inspect(value)
+      end
+    end
+
+    test "an invalid locale renders as en" do
+      for locale <- ["xx-unknown", :garbage, ""] do
+        html = percent_input_html(Decimal.new("0.45"), locale)
+        context = "locale=#{inspect(locale)}"
+
+        assert tag_with_class(html, "div", "percent-input-wrapper") =~ ~s(data-locale="en"),
+               context
+
+        assert percent_sign(html) == "%", context
+      end
+    end
+
+    test "renders text the parser reads back as the same value" do
+      for locale <- ["en", "de", "fr", "tr", "eu", "fa", "ar-EG", "ar", "hi", "tok"],
+          value <- ["0.4512", "-0.45", "0", "12.5", "0.07"] do
+        decimal = Decimal.new(value)
+        [_, text] = Regex.run(~r/ value="([^"]*)"/u, percent_input_tag(decimal, locale))
+        context = "locale=#{locale} value=#{value} text=#{inspect(text)}"
+
+        assert {:ok, parsed} =
+                 Localize.Inputs.Number.Parser.parse_percent(text, locale: locale),
+               context
+
+        assert Decimal.equal?(parsed, decimal), context
+      end
+    end
+
+    test "carries the bounds and decimals for the hook" do
+      wrapper =
+        Decimal.new("0.45")
+        |> percent_input_html("en", %{min: 0, max: 100, decimals: 1})
+        |> tag_with_class("div", "percent-input-wrapper")
+
+      assert wrapper =~ ~s(data-min="0")
+      assert wrapper =~ ~s(data-max="100")
+      assert wrapper =~ ~s(data-decimals="1")
+      assert wrapper =~ ~s(data-percent="%")
+      assert wrapper =~ ~s(phx-hook="NumberInput")
+    end
+  end
+
   # ── helpers ─────────────────────────────────────────────────
 
   defp number_input_tag(value, locale, attrs \\ %{}) do
@@ -211,6 +336,26 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     to_html(~H"""
     <Components.number_input form={@form} field={:quantity} locale={@locale} {@attrs} />
     """)
+  end
+
+  defp percent_input_tag(value, locale) do
+    value
+    |> percent_input_html(locale)
+    |> tag_with_class("input", "percent-input-field")
+  end
+
+  defp percent_input_html(value, locale, attrs \\ %{}) do
+    form = Phoenix.HTML.FormData.to_form(%{"rate" => value}, as: :demo)
+    assigns = %{form: form, locale: locale, attrs: attrs}
+
+    to_html(~H"""
+    <Components.percent_input form={@form} field={:rate} locale={@locale} {@attrs} />
+    """)
+  end
+
+  defp percent_sign(html) do
+    [_, sign] = Regex.run(~r/<span class="percent-input-sign">(.*?)<\/span>/su, html)
+    sign
   end
 
   defp unit_input_tag(value, locale) do

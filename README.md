@@ -6,6 +6,8 @@ Locale-aware number and unit-of-measure form inputs for Phoenix LiveView, built 
 
 * **`<.number_input>`** — a locale-formatted decimal or integer input with live, caret-preserving formatting through [AutoNumeric](https://autonumeric.org/) when it is loaded.
 
+* **`<.percent_input>`** — the user types `45` and the field shows the locale's percent sign beside it, where its CLDR pattern puts it (`45%`, `45 %`, `%45`, `۴۵٪`); the value is the exact fraction, `0.45`.
+
 * **`<.unit_input>` and `<.unit_picker>`** — a number paired with a searchable unit-of-measure picker (length, mass, volume, …), with the locale's preferred units (metric, US or UK, following `-u-ms` and `-u-rg`) first and CLDR-localized unit names.
 
 * **Locale digits** — in a locale with digits of its own (`fa`, `ar-EG`, `bn`, `mr`, …) the field shows and accepts those digits, and Latin, Arabic-Indic and Extended Arabic-Indic digits as typed.
@@ -25,7 +27,7 @@ Locale-aware number and unit-of-measure form inputs for Phoenix LiveView, built 
 ```elixir
 def deps do
   [
-    {:localize_number_inputs, "~> 0.3"},
+    {:localize_number_inputs, "~> 0.4"},
 
     # The HEEx components need all three:
     {:phoenix_html, "~> 4.0"},
@@ -46,6 +48,8 @@ Import the components in your view module with `import Localize.Inputs.Number.Co
 <.number_input form={@form} field={:quantity} integer={true} min={1} max={999} />
 <.number_input form={@form} field={:rating} min={0} max={5} decimals={1} />
 
+<.percent_input form={@form} field={:discount} min={0} max={100} />
+
 <.unit_input form={@form} field={:height} category="length" />
 
 <.number_input name="min_price" value={@filters["min_price"]} />
@@ -63,6 +67,20 @@ iex> Localize.Inputs.Number.Parser.parse_number("۱٬۲۳۴٫۵", locale: :fa)
 iex> {:error, error} = Localize.Inputs.Number.Validator.validate_number(Decimal.new("15"), max: 10)
 iex> error.errors
 [max: "must be at most 10"]
+```
+
+A percent input submits the figure the user typed. `Localize.Inputs.Number.Parser.parse_percent/2` reads it back as the fraction, dividing by 100 exactly, and reads the locale's sign if the user typed one:
+
+```elixir
+iex> Localize.Inputs.Number.Parser.parse_percent("45", locale: :en)
+{:ok, Decimal.new("0.45")}
+
+iex> Localize.Inputs.Number.Parser.parse_percent("%12,5", locale: :tr)
+{:ok, Decimal.new("0.125")}
+
+iex> {:error, error} = Localize.Inputs.Number.Validator.validate_percent(Decimal.new("1.5"), max: 100)
+iex> error.errors
+[max: "must be at most 100"]
 ```
 
 A unit input submits `%{"amount" => "1.5", "unit" => "meter"}`, which `Localize.Inputs.Number.Validator.validate_unit/2` checks against its category.
@@ -99,10 +117,12 @@ Without AutoNumeric the input still works: the server-side parser accepts whatev
 
 * **Components** — [`Localize.Inputs.Number.Components`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Components.html) documents every attribute, the hook setup, locale digits and grouping.
 
+* **Percent input** — [`percent_input/1`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Components.html#percent_input/1), [`Parser.parse_percent/2`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Parser.html#parse_percent/2) and [`Changeset.validate_percent/3`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Changeset.html#validate_percent/3).
+
 * **Changelog** — [CHANGELOG](https://hexdocs.pm/localize_number_inputs/changelog.html).
 
 The full documentation is on [HexDocs](https://hexdocs.pm/localize_number_inputs).
 
 ## License
 
-Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_number_inputs/blob/v0.3.0/LICENSE.md).
+Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_number_inputs/blob/v0.4.0/LICENSE.md).
