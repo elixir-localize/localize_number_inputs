@@ -377,6 +377,15 @@ defmodule Localize.Inputs.Number.ComponentsTest do
         assert formatter_options(tag) == %{"allowDecimalPadding" => "floats"}
       end
     end
+
+    test "show_warnings: false renders AutoNumeric's showWarnings for the hook" do
+      wrapper =
+        Decimal.new("1.5")
+        |> number_input_html("en", %{decimals: 2, formatter_options: [show_warnings: false]})
+        |> tag_with_class("div", "number-input-wrapper")
+
+      assert formatter_options(wrapper) == %{"showWarnings" => false}
+    end
   end
 
   # ── helpers ─────────────────────────────────────────────────

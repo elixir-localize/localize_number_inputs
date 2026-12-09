@@ -178,7 +178,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
     * `:formatter_options` — a map or keyword list of AutoNumeric
       settings for how the field behaves while the user types,
       such as `%{decimal_character_alternative: nil,
-      allow_decimal_padding: true}`.
+      allow_decimal_padding: true}`, or `[show_warnings: false]` to
+      turn off AutoNumeric's console warnings.
       `Localize.Inputs.Number.FormatterOptions` lists them. An
       unknown option or an invalid value is left out;
       `Localize.Inputs.Number.FormatterOptions.validate/1` says
@@ -331,7 +332,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
     * `:formatter_options` — a map or keyword list of AutoNumeric
       settings for how the field behaves while the user types,
       such as `%{decimal_character_alternative: nil,
-      allow_decimal_padding: true}`.
+      allow_decimal_padding: true}`, or `[show_warnings: false]` to
+      turn off AutoNumeric's console warnings.
       `Localize.Inputs.Number.FormatterOptions` lists them. An
       unknown option or an invalid value is left out;
       `Localize.Inputs.Number.FormatterOptions.validate/1` says
