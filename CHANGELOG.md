@@ -14,6 +14,10 @@
 
 * Requires `localize ~> 1.13`, whose parser reads a percent with `format: :percent`.
 
+### Fixed
+
+* A minus sign other than `-` (`−`, `–`, `—`) or parentheses pasted into a field AutoNumeric formats no longer lose the sign: `"−45"` and `"(45)"` paste as `-45`, in the locale's own minus sign.
+
 ## [v0.3.0] — 2026-12-07
 
 ### Added

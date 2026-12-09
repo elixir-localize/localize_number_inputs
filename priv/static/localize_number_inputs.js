@@ -353,7 +353,7 @@ function insertPaste(input, text) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-// ── Percent fields ──────────────────────────────────────────
+// ── Paste cleanup ───────────────────────────────────────────
 
 // The percent signs read in every locale besides its own: ASCII,
 // Arabic (U+066A), small (U+FE6A) and fullwidth (U+FF05).
@@ -369,23 +369,39 @@ function withoutPercentSign(text, sign) {
   return cleaned === bare ? text : cleaned.trim();
 }
 
-// A percent field holds the figure and shows the sign beside it,
-// so pasting "45%" or "%45" puts 45 in the field. A capture
-// listener runs before AutoNumeric's own, takes the sign out and
-// hands the cleaned text on: to AutoNumeric as a new paste event,
-// which it reads as it reads any paste, and otherwise written into
-// the field with an `input` event, which the locale-digits
-// formatter and `phx-change` see.
-function watchPercentPaste(hook) {
-  if (hook.onPercentPaste) return;
-  hook.onPercentPaste = (event) => {
+// AutoNumeric drops a minus sign it does not use and reads an
+// amount in parentheses as positive, so "\u221245", "\u201345" and
+// "(45)" would paste as 45. Text for AutoNumeric has every minus
+// sign a user may paste, and the parentheses, written as the
+// field's own minus. Rewriting text this function wrote changes
+// nothing.
+function forAutoNumeric(text, minus) {
+  return text
+    .trim()
+    .replace(/[-\u2212\u2013\u2014]/g, minus)
+    .replace(/^\(\s*(.*?)\s*\)$/, minus + "$1");
+}
+
+// Paste cleanup that must run before the field's formatter reads
+// the paste. A percent field holds the figure and shows the sign
+// beside it, so pasting "45%" or "%45" puts 45 in it. A field
+// AutoNumeric formats gets its minus signs as above. The capture
+// listener runs before AutoNumeric's own and hands cleaned text on:
+// to AutoNumeric as a new paste event, which it reads as it reads
+// any paste (and which passes through here unchanged), and
+// otherwise written into the field with an `input` event, which the
+// locale-digits formatter and `phx-change` see. A plain field with
+// nothing to take out is left to `paste_sanitize`.
+function watchPaste(hook) {
+  if (hook.onCleanPaste) return;
+  hook.onCleanPaste = (event) => {
     const text = (event.clipboardData || window.clipboardData)?.getData("text");
     if (!text) return;
-    const cleaned = withoutPercentSign(text, hook.data.percent);
-    if (cleaned === text) return;
+    const figure = hook.data.percent ? withoutPercentSign(text, hook.data.percent) : text;
 
     if (hook.an) {
-      if (typeof DataTransfer !== "function") return;
+      const cleaned = forAutoNumeric(figure, autoNumericMinus(hook.data.minus));
+      if (cleaned === text || typeof DataTransfer !== "function") return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const data = new DataTransfer();
@@ -393,19 +409,19 @@ function watchPercentPaste(hook) {
       hook.input.dispatchEvent(
         new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
       );
-    } else {
+    } else if (figure !== text) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      insertPaste(hook.input, cleaned);
+      insertPaste(hook.input, figure);
     }
   };
-  hook.input.addEventListener("paste", hook.onPercentPaste, true);
+  hook.input.addEventListener("paste", hook.onCleanPaste, true);
 }
 
-function stopPercentPaste(hook) {
-  if (!hook.onPercentPaste) return;
-  hook.input.removeEventListener("paste", hook.onPercentPaste, true);
-  hook.onPercentPaste = null;
+function stopPaste(hook) {
+  if (!hook.onCleanPaste) return;
+  hook.input.removeEventListener("paste", hook.onCleanPaste, true);
+  hook.onCleanPaste = null;
 }
 
 // Start AutoNumeric from the plain amount the server renders in
@@ -611,7 +627,7 @@ export const NumberInput = {
     if (!this.input) return;
 
     this.data = readData(this.el);
-    if (this.data.percent) watchPercentPaste(this);
+    watchPaste(this);
     startField(this);
   },
 
@@ -622,7 +638,7 @@ export const NumberInput = {
   destroyed() {
     stopAutoNumeric(this);
     stopOwnDigits(this);
-    stopPercentPaste(this);
+    stopPaste(this);
   },
 };
 
