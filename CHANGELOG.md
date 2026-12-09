@@ -16,6 +16,8 @@
 
 ### Fixed
 
+* `number_input/1` and `unit_input/1` show a float with every digit of its shortest representation, as `data-amount` does, where `123456789.12345679` showed as `123,456,789.1234568` and saved so without the hook.
+
 * `Parser.parse_number/2` and `parse_percent/2` refuse a group separator where the locale does not group, where they read `"12.50"` in `de` as 1250; `grouping: nil` reads groups leniently.
 
 * The hook no longer reads a typed group separator as the decimal separator (in `en` a typed `1,000` was stored as 1), and reads a pasted decimal alternative as a typed one (`12.5` pasted in `fr` was 125).

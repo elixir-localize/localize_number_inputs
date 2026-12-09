@@ -585,6 +585,16 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # blank: no form can submit one, Localize formats them as "NaN"
     # or "∞", which would not parse back, and Decimal will not write
     # out the widest.
+    # A float is formatted as the `Decimal` its shortest representation
+    # writes, the number `data-amount` carries: Localize formats a float
+    # to 15 significant digits, so 123456789.12345679 showed as
+    # 123,456,789.1234568 and a form submitted without the hook saved it.
+    defp format_value(value, language_tag) when is_float(value) do
+      value
+      |> Decimal.from_float()
+      |> format_value(language_tag)
+    end
+
     defp format_value(value, language_tag) when is_number(value) or is_struct(value, Decimal) do
       if Localize.Inputs.Number.Parser.representable?(value) do
         format_number(value, language_tag)
@@ -619,24 +629,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
       0
     end
 
-    defp fraction_digits(value) when is_float(value) do
-      value
-      |> Decimal.from_float()
-      |> fraction_digits()
-    end
-
     defp plain_amount(%Decimal{} = value) do
       Localize.Inputs.Number.Parser.to_canonical(value)
     end
 
     defp plain_amount(value) when is_integer(value) do
       Integer.to_string(value)
-    end
-
-    defp plain_amount(value) when is_float(value) do
-      value
-      |> Decimal.from_float()
-      |> Decimal.to_string(:normal)
     end
 
     # A bound or `:decimals` renders as text. The component is

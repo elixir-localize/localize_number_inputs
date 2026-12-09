@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **Floats changed on render** — `number_input` and `unit_input` give Localize a float, which loses digits (`123456789.12345679` shows `…1234568`); format the `Decimal` that `data-amount` already uses.
-
 * [ ] **`min` blocks typing** — AutoNumeric refuses intermediate values outside `data-min`/`data-max` (`min=18` refuses typing 25), and a field with no `:max` caps at 10^13; let the server validate bounds.
 
 * [ ] **Huge-exponent bound raises** — `value_attr/1` writes a `Decimal` `min`/`max` without `representable?`, so `min={Decimal.new(1, 1, 7000)}` raises; float bounds render in exponent form AutoNumeric rejects.
@@ -41,6 +39,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; check `json_polyfill` resolution from the built package on OTP 26.
 
 ## Done
+
+* [x] **Floats changed on render** — a float is formatted as its `Decimal`, the number `data-amount` carries. 2026-12-09, v0.4.0.
 
 * [x] **Server parser reads a mistyped decimal as grouping** — the parsers check groups against the locale's sizes (`grouping: nil` for lenient), and `percent_input` groups its figure as the locale writes a percent. 2026-12-09, v0.4.0.
 
