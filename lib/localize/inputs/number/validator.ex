@@ -304,7 +304,7 @@ defmodule Localize.Inputs.Number.Validator do
   # unit. A unit that is not a string, such as `:kilogram` or `5`,
   # is an error; before, it passed even with `required: true`.
   defp check_unit(errors, unit, category, options) when is_binary(unit) do
-    if blank?(unit) do
+    if Parser.blank?(unit) do
       check_unit(errors, nil, category, options)
     else
       check_unit_name(errors, unit, category)
@@ -346,10 +346,6 @@ defmodule Localize.Inputs.Number.Validator do
     [{:unit, "#{describe_unit(unit)} is not recognised as a #{category} unit"} | errors]
   end
 
-  defp blank?(text) do
-    String.trim(text) == ""
-  end
-
   # A submitted unit is echoed in the message, so a long one is cut:
   # a 100 KB unit made a 4 KB message.
   defp describe_unit(unit) do
@@ -386,10 +382,6 @@ defmodule Localize.Inputs.Number.Validator do
     {:ok, nil}
   end
 
-  defp number_value("") do
-    {:ok, nil}
-  end
-
   defp number_value(%Decimal{} = value) do
     {:ok, value}
   end
@@ -402,15 +394,25 @@ defmodule Localize.Inputs.Number.Validator do
     {:ok, Decimal.from_float(value)}
   end
 
+  # A blank string is a missing value, so a required one reports
+  # `:required` rather than `:number`.
   defp number_value(value) when is_binary(value) do
-    case Decimal.parse(value) do
-      {decimal, ""} -> {:ok, decimal}
-      _other -> :error
+    if Parser.blank?(value) do
+      {:ok, nil}
+    else
+      decimal_value(value)
     end
   end
 
   defp number_value(_value) do
     :error
+  end
+
+  defp decimal_value(text) do
+    case Decimal.parse(text) do
+      {decimal, ""} -> {:ok, decimal}
+      _other -> :error
+    end
   end
 
   defp check_required(errors, nil, options) do

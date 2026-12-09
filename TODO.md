@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **Blank input inconsistent** — `parse_number("  ")` is an error while `parse_percent("  ")` is `{:ok, nil}`; a blank required value reports `:number`.
-
 * [ ] **`unit_picker` renders invalid UTF-8** — `current` is not passed through `String.replace_invalid/1`, so LiveView's diff encoder raises.
 
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`).
@@ -29,6 +27,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **Lumen fails its own category** — Localize lists lumen under `"luminous-flux"` but `unit_category/1` says `"luminous-intensity"`; reported to the Localize session (shared notes `localize-unit-categories.md`). Remove the `upstream` exclusion in the picker sweep test once fixed.
 
 ## Done
+
+* [x] **Blank input inconsistent** — `Parser.blank?/1` (whitespace and bidi controls) backs both parsers, the validators' amount and the unit check. 2026-12-09, v0.4.0.
 
 * [x] **Validators accept infinity** — an infinite value is a `:number` error, "is not a finite number", and skips the bound checks. 2026-12-09, v0.4.0.
 

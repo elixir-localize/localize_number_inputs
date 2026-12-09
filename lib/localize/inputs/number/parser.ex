@@ -17,6 +17,11 @@ defmodule Localize.Inputs.Number.Parser do
   # and Decimal 3.2 will not write more than 6178 digits.
   @max_digits 6144
 
+  # Whitespace and bidi controls only: what a field in a right-to-left
+  # locale may hold once its digits are deleted (a direction mark
+  # beside a minus sign stays behind).
+  @blank ~r/\A[\s\p{Zs}\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}]*\z/u
+
   @doc """
   Parses a locale-formatted number from a user-typed string.
 
@@ -49,7 +54,8 @@ defmodule Localize.Inputs.Number.Parser do
   * `{:ok, Decimal.t()}` (or `{:ok, integer()}` when
     `integer: true`).
 
-  * `{:ok, nil}` for blank input.
+  * `{:ok, nil}` for blank input: `nil`, or a string of only
+    whitespace and direction marks.
 
   * `{:error, Exception.t()}` when the string is not a number in
     the locale (a binary that is not valid UTF-8, and a word such
@@ -123,7 +129,8 @@ defmodule Localize.Inputs.Number.Parser do
 
   * `{:ok, Decimal.t()}`, the value as a fraction.
 
-  * `{:ok, nil}` for blank input.
+  * `{:ok, nil}` for blank input: `nil`, or a string of only
+    whitespace and direction marks.
 
   * `{:error, Exception.t()}` when the string is not a percent in
     the locale (a binary that is not valid UTF-8, and a word such
@@ -210,6 +217,15 @@ defmodule Localize.Inputs.Number.Parser do
   end
 
   @doc false
+  # Whether a string is blank: only whitespace and direction marks.
+  # A binary that is not valid UTF-8 is not blank, and is not given
+  # to the regex, which raises on one.
+  @spec blank?(binary()) :: boolean()
+  def blank?(string) when is_binary(string) do
+    String.valid?(string) and Regex.match?(@blank, string)
+  end
+
+  @doc false
   # Whether a number can be written out in its plain form: it is
   # finite and has at most `@max_digits` digits. The exponent is
   # checked before the coefficient is measured, so `1e1000000` costs
@@ -274,20 +290,20 @@ defmodule Localize.Inputs.Number.Parser do
     {:ok, nil}
   end
 
-  defp number_from("", _options) do
-    {:ok, nil}
-  end
-
   defp number_from(string, options) when is_binary(string) do
-    parser_options =
-      options
-      |> localize_options()
-      |> Keyword.put(:number, number_kind(options))
+    if blank?(string) do
+      {:ok, nil}
+    else
+      parser_options =
+        options
+        |> localize_options()
+        |> Keyword.put(:number, number_kind(options))
 
-    string
-    |> normalize()
-    |> Localize.Number.Parser.parse(parser_options)
-    |> reject_non_finite(string)
+      string
+      |> normalize()
+      |> Localize.Number.Parser.parse(parser_options)
+      |> reject_non_finite(string)
+    end
   end
 
   # Anything other than nil/binary: reject cleanly. Catches the
@@ -303,9 +319,7 @@ defmodule Localize.Inputs.Number.Parser do
   end
 
   defp percent_from(string, options) when is_binary(string) do
-    normalized = normalize(string)
-
-    if normalized == "" do
+    if blank?(string) do
       {:ok, nil}
     else
       parser_options =
@@ -314,7 +328,8 @@ defmodule Localize.Inputs.Number.Parser do
         |> Keyword.put(:number, :decimal)
         |> Keyword.put(:format, :percent)
 
-      normalized
+      string
+      |> normalize()
       |> Localize.Number.Parser.parse(parser_options)
       |> reject_non_finite(string)
     end

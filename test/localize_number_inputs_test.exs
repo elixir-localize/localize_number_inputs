@@ -73,6 +73,35 @@ defmodule Localize.NumberInputsTest do
       end
     end
 
+    # `parse_number/2` refused "  " while `parse_percent/2` read it as
+    # blank, and the validators reported a blank required value as
+    # `:number`.
+    test "whitespace and direction marks alone are blank everywhere" do
+      blanks = ["", " ", "\t", "\n", "\u00A0", "\u202F", "\u3000", "\u200E", "\u200F ", "\u061C"]
+      parser = Localize.Inputs.Number.Parser
+      validator = Localize.Inputs.Number.Validator
+      required = {:error, %Localize.Inputs.ValidationError{errors: [required: "is required"]}}
+
+      for text <- blanks, locale <- [:en, :fa, :he] do
+        assert parser.parse_number(text, locale: locale) == {:ok, nil}, inspect(text)
+        assert parser.parse_percent(text, locale: locale) == {:ok, nil}, inspect(text)
+      end
+
+      for text <- blanks do
+        assert validator.validate_number(text) == :ok, inspect(text)
+        assert validator.validate_number(text, required: true) == required, inspect(text)
+        assert validator.validate_percent(text, required: true) == required, inspect(text)
+
+        assert validator.validate_unit(%{"amount" => text, "unit" => "meter"},
+                 category: "length",
+                 required: true
+               ) == required,
+               inspect(text)
+      end
+
+      assert {:error, %Localize.InvalidValueError{}} = parser.parse_number("\xFF ", locale: :en)
+    end
+
     test "reads a minus sign with a direction mark before, after or around it" do
       texts = [
         "\u200E-45",

@@ -20,6 +20,8 @@
 
 ### Fixed
 
+* Whitespace or direction marks alone are blank in both parsers and every validator, so `parse_number("  ")` is `{:ok, nil}` as `parse_percent/2` was, and a blank required value reports `:required`, not `:number`.
+
 * The validators and changeset functions report an infinity (`"Infinity"`, `"inf"`, an infinite `Decimal`) as `"is not a finite number"`; it passed unless a bound caught it.
 
 * `validate_unit/2` reports a unit that is not a string (`:kilogram`, `5`), which passed even with `required: true`, and treats a blank unit as missing rather than unknown.
