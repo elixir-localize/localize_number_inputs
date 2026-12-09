@@ -176,6 +176,43 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe "a value too wide to write out" do
+    test "renders blank, with no data-amount" do
+      values = [
+        %Decimal{sign: 1, coef: 1, exp: 6144},
+        %Decimal{sign: 1, coef: 1, exp: 6176},
+        %Decimal{sign: 1, coef: 1, exp: 6200},
+        %Decimal{sign: -1, coef: 1, exp: -6200},
+        %Decimal{sign: 1, coef: 1, exp: 1_000_000_000},
+        %Decimal{sign: 1, coef: 1, exp: -1_000_000_000},
+        Integer.pow(10, 6144)
+      ]
+
+      for value <- values,
+          {component, overrides} <- [
+            {:number_input, [value: value]},
+            {:percent_input, [value: value]},
+            {:unit_input, [value: value]},
+            {:unit_input, [value: %{"amount" => value, "unit" => "meter"}]}
+          ] do
+        html = render_html(component, overrides)
+        context = "#{component} #{inspect(overrides, limit: 3, printable_limit: 20)}"
+        assert html =~ ~s(value=""), context
+        refute html =~ "data-amount", context
+        refute html =~ "\u221E", context
+      end
+    end
+
+    test "the widest value renders with its data-amount" do
+      for value <- [%Decimal{sign: 1, coef: 1, exp: 6143}, Integer.pow(10, 6143)] do
+        html = render_html(:number_input, value: value)
+        assert [_, amount] = Regex.run(~r/data-amount="([0-9.]+)"/, html)
+        assert byte_size(amount) == 6144
+        refute html =~ "\u221E"
+      end
+    end
+  end
+
   describe "unit_picker/1" do
     test "renders for every adversarial :locale" do
       for locale <- @bad_atoms ++ @bad_strings do

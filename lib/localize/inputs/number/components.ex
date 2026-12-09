@@ -95,6 +95,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
       returns `{:ok, nil}` for blanks and `{:error, _}` for
       garbage, never raises.
 
+    * **A NaN, an infinity, or a number too wide to write out** —
+      a `Decimal` NaN or infinity, and a value of more than 6144
+      digits (`Decimal.new("1e7000")`), render blank with no
+      `data-amount`.
+
     * **An unknown or invalid `:formatter_options` entry** — it
       is left out of `data-formatter-options`, and a value that is
       not a map or a keyword list renders no attribute.
@@ -474,10 +479,16 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
+    # A value too wide to write out renders blank before its figure
+    # is built: multiplying `1e1000000` by 100 would expand it.
     defp format_percent_value(value, language_tag) do
-      value
-      |> percent_figure()
-      |> format_value(language_tag)
+      if Localize.Inputs.Number.Parser.representable?(value) do
+        value
+        |> percent_figure()
+        |> format_value(language_tag)
+      else
+        {"", nil}
+      end
     end
 
     # A whole figure is built on the coefficient, since
@@ -523,8 +534,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # bytes that are not valid UTF-8 render as U+FFFD, since LiveView
     # cannot JSON-encode a diff that holds them (a URL query such as
     # `?n=1%FF` decodes to one).
-    # NaN, an infinity, and a value that cannot be formatted render
-    # blank rather than crashing the page, as does any value when not
+    # NaN, an infinity, a value too wide to write out, and a value
+    # that cannot be formatted render blank rather than crashing the
+    # page, as does any value when not
     # even `:en` validates (`Localize.Inputs.Locale.resolve/1` returns `nil`).
     defp format_value(_value, nil) do
       {"", nil}
@@ -546,29 +558,35 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
-    # NaN and the infinities render blank, as in a percent input: no
-    # form can submit one, and the "NaN" or "∞" Localize formats
-    # would not parse back.
-    defp format_value(%Decimal{coef: coef}, _language_tag) when not is_integer(coef) do
-      {"", nil}
-    end
-
     # The value keeps its own fraction digits: the locale's standard
     # pattern rounds to three ("1.23456" became "1.235"), and a form
     # submitted without the hook sent the rounded number back. A
     # value with more digits than `:decimals` allows is shown as it
     # is, for the validator to report rather than to be rounded.
+    #
+    # NaN, the infinities and a value of more than 6144 digits render
+    # blank: no form can submit one, Localize formats them as "NaN"
+    # or "∞", which would not parse back, and Decimal will not write
+    # out the widest.
     defp format_value(value, language_tag) when is_number(value) or is_struct(value, Decimal) do
+      if Localize.Inputs.Number.Parser.representable?(value) do
+        format_number(value, language_tag)
+      else
+        {"", nil}
+      end
+    end
+
+    defp format_value(_value, _language_tag) do
+      {"", nil}
+    end
+
+    defp format_number(value, language_tag) do
       options = [locale: language_tag, max_fractional_digits: fraction_digits(value)]
 
       case Localize.Number.to_string(value, options) do
         {:ok, formatted} -> {formatted, plain_amount(value)}
         {:error, _} -> {"", nil}
       end
-    end
-
-    defp format_value(_value, _language_tag) do
-      {"", nil}
     end
 
     defp fraction_digits(%Decimal{coef: coef, exp: exp}) when is_integer(coef) do
@@ -590,11 +608,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     end
 
     defp plain_amount(%Decimal{} = value) do
-      if Decimal.nan?(value) or Decimal.inf?(value) do
-        nil
-      else
-        Localize.Inputs.Number.Parser.to_canonical(value)
-      end
+      Localize.Inputs.Number.Parser.to_canonical(value)
     end
 
     defp plain_amount(value) when is_integer(value) do

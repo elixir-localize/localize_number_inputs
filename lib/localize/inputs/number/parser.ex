@@ -12,6 +12,11 @@ defmodule Localize.Inputs.Number.Parser do
 
   """
 
+  # The most digits a number's plain form may have: decimal128's
+  # largest exponent. Localize formats a `Decimal` beyond it as "∞",
+  # and Decimal 3.2 will not write more than 6178 digits.
+  @max_digits 6144
+
   @doc """
   Parses a locale-formatted number from a user-typed string.
 
@@ -186,7 +191,8 @@ defmodule Localize.Inputs.Number.Parser do
 
   * A binary in canonical period-decimal form, or
 
-  * `nil` when the input is `nil` or not a number.
+  * `nil` when the input is `nil`, not a number, or has more than
+    6144 digits in its plain form.
 
   ### Examples
 
@@ -206,11 +212,15 @@ defmodule Localize.Inputs.Number.Parser do
   end
 
   def to_canonical(value) when is_integer(value) do
-    Integer.to_string(value)
+    if representable?(value) do
+      Integer.to_string(value)
+    end
   end
 
   def to_canonical(%Decimal{} = value) do
-    Decimal.to_string(value, :normal)
+    if representable?(value) do
+      Decimal.to_string(value, :normal)
+    end
   end
 
   def to_canonical(value) when is_float(value) do
@@ -221,6 +231,28 @@ defmodule Localize.Inputs.Number.Parser do
 
   def to_canonical(_value) do
     nil
+  end
+
+  @doc false
+  # Whether a number can be written out in its plain form: it is
+  # finite and has at most `@max_digits` digits. The exponent is
+  # checked before the coefficient is measured, so `1e1000000` costs
+  # nothing.
+  @spec representable?(term()) :: boolean()
+  def representable?(%Decimal{coef: coef, exp: exp}) when is_integer(coef) do
+    abs(exp) <= @max_digits and plain_digits(coef, exp) <= @max_digits
+  end
+
+  def representable?(value) when is_integer(value) do
+    digit_count(value) <= @max_digits
+  end
+
+  def representable?(value) when is_float(value) do
+    true
+  end
+
+  def representable?(_value) do
+    false
   end
 
   @doc false
@@ -264,6 +296,35 @@ defmodule Localize.Inputs.Number.Parser do
 
   defp reject_non_finite(result, _string) do
     result
+  end
+
+  # The digits of the plain form: "1000" for 1e3, "0.001" for 1e-3.
+  defp plain_digits(coef, exp) when exp >= 0 do
+    digit_count(coef) + exp
+  end
+
+  defp plain_digits(coef, exp) do
+    count = digit_count(coef)
+
+    if count > -exp do
+      count
+    else
+      1 - exp
+    end
+  end
+
+  # An integer of more than `@max_digits / 2` bytes has more than
+  # `@max_digits` digits, so a huge one is not written out to count.
+  defp digit_count(integer) do
+    magnitude = abs(integer)
+
+    if byte_size(:binary.encode_unsigned(magnitude)) > div(@max_digits, 2) do
+      @max_digits + 1
+    else
+      magnitude
+      |> Integer.to_string()
+      |> byte_size()
+    end
   end
 
   defp number_kind(options) do

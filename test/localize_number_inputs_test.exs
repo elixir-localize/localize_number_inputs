@@ -221,6 +221,16 @@ defmodule Localize.NumberInputsTest do
       end
     end
 
+    test "checks the decimals of a value with a huge coefficient" do
+      padded = %Decimal{sign: 1, coef: Integer.pow(10, 200_000) + 5, exp: -200_000}
+
+      assert {:error, %Localize.Inputs.ValidationError{errors: [decimals: _]}} =
+               Localize.Inputs.Number.Validator.validate_number(padded, decimals: 2)
+
+      zeros = %Decimal{sign: 1, coef: Integer.pow(10, 200_000), exp: -200_000}
+      assert :ok == Localize.Inputs.Number.Validator.validate_number(zeros, decimals: 0)
+    end
+
     test "accepts nil unless required" do
       assert :ok = Localize.Inputs.Number.Validator.validate_number(nil)
 
@@ -340,6 +350,24 @@ defmodule Localize.NumberInputsTest do
       assert Localize.Inputs.Number.Parser.to_canonical(1.5) == "1.5"
       assert is_nil(Localize.Inputs.Number.Parser.to_canonical(%{}))
       assert is_nil(Localize.Inputs.Number.Parser.to_canonical("1.5"))
+    end
+
+    test "writes up to 6144 digits and answers nil beyond, without raising" do
+      widest = Localize.Inputs.Number.Parser.to_canonical(%Decimal{sign: 1, coef: 1, exp: 6143})
+      assert byte_size(widest) == 6144
+
+      assert byte_size(Localize.Inputs.Number.Parser.to_canonical(Integer.pow(10, 6143))) == 6144
+
+      for value <- [
+            %Decimal{sign: 1, coef: 1, exp: 6144},
+            %Decimal{sign: 1, coef: 1, exp: 6200},
+            %Decimal{sign: -1, coef: 1, exp: -6200},
+            %Decimal{sign: 1, coef: 1, exp: 1_000_000_000},
+            Integer.pow(10, 6144),
+            -Integer.pow(10, 100_000)
+          ] do
+        assert is_nil(Localize.Inputs.Number.Parser.to_canonical(value))
+      end
     end
   end
 

@@ -537,15 +537,15 @@ defmodule Localize.Inputs.Number.Validator do
     0
   end
 
+  # The trailing zeros are counted on the coefficient's digits, in one
+  # pass, rather than by dividing a huge coefficient once per zero.
   defp significant_places(0, _places) do
     0
   end
 
-  defp significant_places(coef, places) when places > 0 and rem(coef, 10) == 0 do
-    significant_places(div(coef, 10), places - 1)
-  end
-
-  defp significant_places(_coef, places) do
-    places
+  defp significant_places(coef, places) do
+    digits = Integer.to_string(coef)
+    trailing_zeros = byte_size(digits) - byte_size(String.trim_trailing(digits, "0"))
+    max(places - trailing_zeros, 0)
   end
 end
