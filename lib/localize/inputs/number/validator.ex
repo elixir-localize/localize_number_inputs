@@ -15,7 +15,12 @@ defmodule Localize.Inputs.Number.Validator do
 
   ### Arguments
 
-  * `value` is a `Decimal`, integer, or `nil`.
+  * `value` is a parsed number: a `Decimal`, an integer, a float,
+    a string in canonical form such as `"15"`, or `nil`. A blank
+    string is `nil`. Anything else, such as locale-formatted text
+    (`"1,5"`), a binary that is not valid UTF-8 or a map, fails as
+    not a number; parse it with
+    `Localize.Inputs.Number.Parser.parse_number/2` first.
 
   * `options` is a keyword list of options.
 
@@ -36,7 +41,8 @@ defmodule Localize.Inputs.Number.Validator do
 
   * `{:error, %Localize.Inputs.ValidationError{errors: [{atom(),
     String.t()}]}}` with one entry per failing check, in the
-    order `:required`, `:number` (a `Decimal` NaN), `:min`,
+    order `:required`, `:number` (a `Decimal` NaN or a value that
+    is not a number, which is not checked further), `:min`,
     `:max`, `:decimals`.
     `Localize.Inputs.Number.Changeset.validate_number/3` unpacks the
     entries into per-field changeset errors.
@@ -61,10 +67,7 @@ defmodule Localize.Inputs.Number.Validator do
   def validate_number(value, options \\ []) do
     errors =
       []
-      |> check_required(value, options)
-      |> check_not_a_number(value)
-      |> check_range(value, options)
-      |> check_decimals(value, options)
+      |> check_number(value, options)
       |> Enum.reverse()
 
     to_result(errors)
@@ -84,7 +87,9 @@ defmodule Localize.Inputs.Number.Validator do
 
   ### Arguments
 
-  * `value` is a `Decimal`, an integer, a float, or `nil`.
+  * `value` is a `Decimal`, an integer, a float, a string in
+    canonical form such as `"0.45"`, or `nil`. Anything else fails
+    as not a number, as in `validate_number/2`.
 
   * `options` is a keyword list of options.
 
@@ -143,7 +148,9 @@ defmodule Localize.Inputs.Number.Validator do
 
   * `value` is a `%{"amount" => amount, "unit" => unit}` map
     (string or atom keys), a bare amount (a `Decimal`, an
-    integer or a string), `nil`, or `""`.
+    integer or a string), `nil`, or `""`. The amount is checked
+    as `validate_number/2` checks a value, so an amount that is
+    not a number fails as not a number.
 
   * `options` is a keyword list of options.
 
@@ -200,10 +207,7 @@ defmodule Localize.Inputs.Number.Validator do
 
     errors =
       []
-      |> check_required(amount, options)
-      |> check_not_a_number(amount)
-      |> check_range(amount, options)
-      |> check_decimals(amount, options)
+      |> check_number(amount, options)
       |> check_unit(unit, category, options)
       |> Enum.reverse()
 
@@ -328,6 +332,55 @@ defmodule Localize.Inputs.Number.Validator do
 
   defp check_not_a_number(errors, _value) do
     errors
+  end
+
+  # A value that is not a number, such as text that is not a
+  # canonical number or a binary that is not valid UTF-8, fails as
+  # not a number. Before, it was compared as zero, so it passed
+  # `:max` and failed `:min` with a misleading message.
+  defp check_number(errors, value, options) do
+    case number_value(value) do
+      {:ok, number} ->
+        errors
+        |> check_required(number, options)
+        |> check_not_a_number(number)
+        |> check_range(number, options)
+        |> check_decimals(number, options)
+
+      :error ->
+        [{:number, "is not a number"} | errors]
+    end
+  end
+
+  defp number_value(nil) do
+    {:ok, nil}
+  end
+
+  defp number_value("") do
+    {:ok, nil}
+  end
+
+  defp number_value(%Decimal{} = value) do
+    {:ok, value}
+  end
+
+  defp number_value(value) when is_integer(value) do
+    {:ok, value}
+  end
+
+  defp number_value(value) when is_float(value) do
+    {:ok, Decimal.from_float(value)}
+  end
+
+  defp number_value(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> {:ok, decimal}
+      _other -> :error
+    end
+  end
+
+  defp number_value(_value) do
+    :error
   end
 
   defp check_required(errors, nil, options) do
@@ -474,13 +527,6 @@ defmodule Localize.Inputs.Number.Validator do
 
   defp decimal_places(value) when is_integer(value) do
     0
-  end
-
-  defp decimal_places(value) when is_binary(value) do
-    case String.split(value, ".") do
-      [_, fraction] -> String.length(fraction)
-      _ -> 0
-    end
   end
 
   defp decimal_places(_) do

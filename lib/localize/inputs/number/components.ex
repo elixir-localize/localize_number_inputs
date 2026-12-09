@@ -87,7 +87,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * **Blank or non-numeric `value`** — a blank value renders
       blank, and text that does not parse renders as typed, in
-      both cases with no `data-amount`.
+      both cases with no `data-amount`. Bytes that are not valid
+      UTF-8, as a URL query such as `?n=1%FF` decodes to, render
+      as U+FFFD, since LiveView cannot JSON-encode a diff that
+      holds them.
       The submit-side parser (`Localize.Inputs.Number.Parser.parse_number/2`)
       returns `{:ok, nil}` for blanks and `{:error, _}` for
       garbage, never raises.
@@ -467,7 +470,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
       case Localize.Inputs.Number.Parser.parse_percent(value, locale: language_tag) do
         {:ok, nil} -> {"", nil}
         {:ok, fraction} -> format_percent_value(fraction, language_tag)
-        {:error, _} -> {value, nil}
+        {:error, _} -> {String.replace_invalid(value), nil}
       end
     end
 
@@ -516,7 +519,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # marks.
     #
     # Blank input renders blank. Text that does not parse renders
-    # as typed with no `data-amount`, so the user can correct it.
+    # as typed with no `data-amount`, so the user can correct it;
+    # bytes that are not valid UTF-8 render as U+FFFD, since LiveView
+    # cannot JSON-encode a diff that holds them (a URL query such as
+    # `?n=1%FF` decodes to one).
     # A value that cannot be formatted renders blank rather than
     # crashing the page, as does any value when not even `:en`
     # validates (`Localize.Inputs.Locale.resolve/1` returns `nil`).
@@ -536,7 +542,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
       case Localize.Inputs.Number.Parser.parse_number(value, locale: language_tag) do
         {:ok, nil} -> {"", nil}
         {:ok, parsed} -> format_value(parsed, language_tag)
-        {:error, _} -> {value, nil}
+        {:error, _} -> {String.replace_invalid(value), nil}
       end
     end
 
@@ -1048,7 +1054,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp extract_amount_and_unit(%{} = map) do
       amount = Map.get(map, "amount") || Map.get(map, :amount)
       unit = Map.get(map, "unit") || Map.get(map, :unit)
-      {blank_to_nil(amount), blank_to_nil(unit)}
+      {blank_to_nil(amount), blank_to_nil(valid_text(unit))}
     end
 
     defp extract_amount_and_unit(other) do
@@ -1060,6 +1066,16 @@ if Code.ensure_loaded?(Phoenix.Component) and
     end
 
     defp blank_to_nil(value) do
+      value
+    end
+
+    # A submitted unit is rendered back into the page, so bytes that
+    # are not valid UTF-8 are replaced, as for an amount.
+    defp valid_text(value) when is_binary(value) do
+      String.replace_invalid(value)
+    end
+
+    defp valid_text(value) do
       value
     end
 

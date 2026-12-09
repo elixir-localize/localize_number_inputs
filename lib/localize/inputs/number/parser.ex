@@ -40,8 +40,9 @@ defmodule Localize.Inputs.Number.Parser do
   * `{:ok, nil}` for blank input.
 
   * `{:error, Exception.t()}` when the string is not a number in
-    the locale, the locale is not valid, or the input is not a
-    string.
+    the locale (a binary that is not valid UTF-8 is a
+    `Localize.InvalidValueError`, as other text is), the locale is
+    not valid, or the input is not a string.
 
   ### Examples
 
@@ -118,8 +119,9 @@ defmodule Localize.Inputs.Number.Parser do
   * `{:ok, nil}` for blank input.
 
   * `{:error, Exception.t()}` when the string is not a percent in
-    the locale, the locale is not valid, or the input is not a
-    string.
+    the locale (a binary that is not valid UTF-8 is a
+    `Localize.InvalidValueError`, as other text is), the locale is
+    not valid, or the input is not a string.
 
   ### Examples
 
@@ -216,15 +218,23 @@ defmodule Localize.Inputs.Number.Parser do
 
   @doc false
   # Map pasted dashes to a minus sign and trim. Pure, no locale
-  # awareness.
-  @spec normalize(String.t()) :: String.t()
+  # awareness. A binary that is not valid UTF-8 is returned as it
+  # is: the accounting-parentheses regex raises on one, and
+  # `Localize.Number.Parser.parse/2` already rejects it with a
+  # `Localize.InvalidValueError`, as it does any other text that
+  # is not a number.
+  @spec normalize(binary()) :: binary()
   def normalize(string) when is_binary(string) do
-    string
-    |> String.replace("\u2212", "-")
-    |> String.replace("\u2013", "-")
-    |> String.replace("\u2014", "-")
-    |> String.trim()
-    |> strip_accounting_parens()
+    if String.valid?(string) do
+      string
+      |> String.replace("\u2212", "-")
+      |> String.replace("\u2013", "-")
+      |> String.replace("\u2014", "-")
+      |> String.trim()
+      |> strip_accounting_parens()
+    else
+      string
+    end
   end
 
   defp number_kind(options) do

@@ -148,6 +148,13 @@ defmodule Localize.NumberInputsTest do
       assert {:error, %{errors: [number: _]}} =
                Localize.Inputs.Number.Validator.validate_percent(Decimal.new("NaN"))
     end
+
+    test "a value that is not a number fails as :number" do
+      for value <- ["45 %", "\xFF", %{}] do
+        assert {:error, %{errors: [number: "is not a number"]}} =
+                 Localize.Inputs.Number.Validator.validate_percent(value, max: 100)
+      end
+    end
   end
 
   describe "Validator.validate_number/2" do
@@ -180,6 +187,57 @@ defmodule Localize.NumberInputsTest do
                  max: Decimal.new("NaN")
                )
     end
+
+    test "a value that is not a number fails as :number, whatever the bounds" do
+      for value <- ["abc", "1,5", "\xFF", "1\xFF", %{}, :one, [1]],
+          options <- [[], [min: 1], [max: 10], [min: 1, max: 10, decimals: 0]] do
+        assert {:error, %Localize.Inputs.ValidationError{errors: [number: "is not a number"]}} =
+                 Localize.Inputs.Number.Validator.validate_number(value, options),
+               "#{inspect(value, binaries: :as_binaries)} #{inspect(options)}"
+      end
+    end
+
+    test "a canonical number string is checked as the number, and a blank one as nil" do
+      assert {:error, %Localize.Inputs.ValidationError{errors: [max: _]}} =
+               Localize.Inputs.Number.Validator.validate_number("15", max: 10)
+
+      assert {:error, %Localize.Inputs.ValidationError{errors: [decimals: _]}} =
+               Localize.Inputs.Number.Validator.validate_number("1.25", decimals: 1)
+
+      assert {:error, %Localize.Inputs.ValidationError{errors: [required: _]}} =
+               Localize.Inputs.Number.Validator.validate_number("", required: true)
+    end
+
+    test "a float's fraction digits are checked" do
+      assert {:error, %Localize.Inputs.ValidationError{errors: [decimals: _]}} =
+               Localize.Inputs.Number.Validator.validate_number(1.25, decimals: 1)
+    end
+  end
+
+  describe "Changeset.validate_number/3" do
+    test "a field holding text that is not a number makes the changeset invalid" do
+      for text <- ["abc", "\xFF"] do
+        changeset =
+          {%{}, %{quantity: :string}}
+          |> Ecto.Changeset.cast(%{"quantity" => text}, [:quantity])
+          |> Localize.Inputs.Number.Changeset.validate_number(:quantity, max: 10)
+
+        refute changeset.valid?
+        assert changeset.errors == [quantity: {"is not a number", [validation: :number]}]
+      end
+    end
+  end
+
+  describe "Changeset.validate_percent/3" do
+    test "a field holding text that is not a number makes the changeset invalid" do
+      changeset =
+        {%{}, %{rate: :string}}
+        |> Ecto.Changeset.cast(%{"rate" => "\xFF"}, [:rate])
+        |> Localize.Inputs.Number.Changeset.validate_percent(:rate, max: 100)
+
+      refute changeset.valid?
+      assert changeset.errors == [rate: {"is not a number", [validation: :number]}]
+    end
   end
 
   describe "Validator.validate_unit/2" do
@@ -199,6 +257,17 @@ defmodule Localize.NumberInputsTest do
                )
 
       assert message =~ "category"
+    end
+
+    test "an amount that is not a number fails as :number" do
+      for amount <- ["abc", "\xFF"] do
+        assert {:error, %Localize.Inputs.ValidationError{errors: [number: "is not a number"]}} =
+                 Localize.Inputs.Number.Validator.validate_unit(
+                   %{"amount" => amount, "unit" => "meter"},
+                   category: "length",
+                   max: 10
+                 )
+      end
     end
   end
 

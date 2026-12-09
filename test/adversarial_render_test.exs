@@ -12,9 +12,14 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
 
   alias Localize.Inputs.Number.{Components, Parser, Validator}
 
+  # Binaries that are not valid UTF-8, as a URL query such as
+  # `?n=1%FF` decodes to: a lone byte, a trailing byte, a truncated
+  # two-byte and three-byte sequence, and accounting parentheses.
+  @invalid_utf8 ["\xFF", "1\xFF", <<"4", 0xC3>>, <<0xE2, 0x88>>, "(\xFF)"]
+
   @bad_atoms [nil, :"", :unknown, :__bad__]
-  @bad_strings [nil, "", "garbage", "🙂", String.duplicate("a", 1000)]
-  @bad_numbers [nil, "", "garbage", :"", %{}, [], "1.2.3.4"]
+  @bad_strings [nil, "", "garbage", "🙂", String.duplicate("a", 1000)] ++ @invalid_utf8
+  @bad_numbers [nil, "", "garbage", :"", %{}, [], "1.2.3.4"] ++ @invalid_utf8
   @bad_bounds [nil, "", "garbage", :"", %{}, "not-a-number"]
 
   describe "number_input/1" do
@@ -115,6 +120,35 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe "a value that is not valid UTF-8" do
+    test "renders as valid UTF-8, with U+FFFD for the invalid bytes" do
+      cases = [
+        {:number_input, [value: "1\xFF"]},
+        {:percent_input, [value: "1\xFF"]},
+        {:unit_input, [value: "1\xFF"]},
+        {:unit_input, [value: %{"amount" => "1\xFF", "unit" => "meter"}]},
+        {:unit_input, [value: %{"amount" => "1", "unit" => "met\xFFer"}]}
+      ]
+
+      for {component, overrides} <- cases do
+        html = render_html(component, overrides)
+        context = "#{component} #{inspect(overrides, binaries: :as_binaries)}"
+        assert String.valid?(html), context
+        assert html =~ "\uFFFD", context
+      end
+    end
+
+    test "a form field holding one renders as valid UTF-8" do
+      form = Phoenix.HTML.FormData.to_form(%{"number_input" => "1\xFF"}, as: :event)
+
+      for component <- [:number_input, :percent_input] do
+        html = render_html(component, form: form, field: :number_input)
+        assert String.valid?(html), "#{component}"
+        assert html =~ "1\uFFFD", "#{component}"
+      end
+    end
+  end
+
   describe "unit_picker/1" do
     test "renders for every adversarial :locale" do
       for locale <- @bad_atoms ++ @bad_strings do
@@ -142,6 +176,13 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
         assert status in [:ok, :error]
       end
     end
+
+    test "returns Localize.InvalidValueError for a binary that is not valid UTF-8" do
+      for value <- @invalid_utf8, integer <- [false, true] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Parser.parse_number(value, locale: :en, integer: integer)
+      end
+    end
   end
 
   describe "Parser.parse_percent/2" do
@@ -152,11 +193,19 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
         assert status in [:ok, :error]
       end
     end
+
+    test "returns Localize.InvalidValueError for a binary that is not valid UTF-8" do
+      for value <- @invalid_utf8 do
+        assert {:error, %Localize.InvalidValueError{}} = Parser.parse_percent(value, locale: :en)
+      end
+    end
   end
 
   describe "Validator.validate_percent/2" do
     test "never raises on adversarial values and bounds" do
-      for value <- [nil, Decimal.new(0), Decimal.new("NaN"), 1, 1.5, "0.5", "garbage", %{}],
+      for value <-
+            [nil, Decimal.new(0), Decimal.new("NaN"), 1, 1.5, "0.5", "garbage", %{}] ++
+              @invalid_utf8,
           min <- @bad_bounds,
           max <- @bad_bounds do
         result = Validator.validate_percent(value, min: min, max: max, decimals: 2)
@@ -167,7 +216,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
 
   describe "Validator.validate_number/2" do
     test "never raises on adversarial bounds" do
-      for value <- [nil, Decimal.new(0), 1, 1.5, "5", "garbage"],
+      for value <- [nil, Decimal.new(0), 1, 1.5, "5", "garbage"] ++ @invalid_utf8,
           min <- @bad_bounds,
           max <- @bad_bounds do
         result = Validator.validate_number(value, min: min, max: max)

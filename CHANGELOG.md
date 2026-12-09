@@ -1,6 +1,6 @@
 # Changelog
 
-## [v0.4.0] — Unreleased
+## [v0.4.0] — 2026-12-09
 
 ### Added
 
@@ -15,6 +15,10 @@
 * Requires `localize ~> 1.13`, whose parser reads a percent with `format: :percent`.
 
 ### Fixed
+
+* The parsers and `number_input/1`, `percent_input/1` and `unit_input/1` no longer raise on a binary that is not valid UTF-8: the parsers return `Localize.InvalidValueError`, and the components show the invalid bytes as U+FFFD.
+
+* The validators and `Changeset.validate_number/3` and `validate_percent/3` report a value that is not a number as `:number`, where they compared it as zero and could pass it.
 
 * A field formatted by AutoNumeric can now be removed, or switched to a locale with digits of its own, after LiveView has patched its form; before, AutoNumeric threw and stayed attached.
 
