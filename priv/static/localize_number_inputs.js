@@ -133,6 +133,24 @@ function readFormatterOptions(json) {
   return options;
 }
 
+// AutoNumeric's `update()` merges what it is given into its current
+// settings, so a formatter option a patch takes away would keep its
+// old value. Every allow-listed option therefore starts from
+// AutoNumeric's own default, and the field's settings and the
+// caller's options are laid over those.
+function formatterDefaults() {
+  const defaults =
+    (AutoNumericCtor &&
+      typeof AutoNumericCtor.getDefaultConfig === "function" &&
+      AutoNumericCtor.getDefaultConfig()) ||
+    {};
+  const options = {};
+  for (const name of FORMATTER_OPTIONS) {
+    if (name in defaults) options[name] = defaults[name];
+  }
+  return options;
+}
+
 // The other of "." and "," types the decimal separator, unless it is the
 // locale's group separator: in en and de it is, and a typed `1,000` or
 // `1.000` would otherwise be read as 1.
@@ -146,6 +164,7 @@ function buildAutoNumericOptions(data, amount) {
   const decimals = Math.max(configured, amountDecimals(amount));
 
   const options = {
+    ...formatterDefaults(),
     decimalCharacter: data.decimal,
     digitGroupSeparator: data.group,
     decimalCharacterAlternative: decimalAlternative(data),
