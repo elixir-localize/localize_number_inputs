@@ -146,6 +146,14 @@ defmodule Localize.Inputs.Number.ComponentsTest do
         assert unit_input_tag(nil, locale) =~ ~s(data-grouping="#{grouping}"), locale
       end
     end
+
+    test "is the grouping of the number system the input renders in" do
+      # Telugu groups Latin digits 3,2 and its own digits in threes.
+      for {locale, grouping} <- [{"te", "3,2"}, {"te-u-nu-telu", "3,3"}, {"hi-u-nu-latn", "3,2"}] do
+        assert number_input_wrapper(locale) =~ ~s(data-grouping="#{grouping}"), locale
+        assert unit_input_tag(nil, locale) =~ ~s(data-grouping="#{grouping}"), locale
+      end
+    end
   end
 
   describe "locale handling" do

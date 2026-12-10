@@ -26,6 +26,7 @@ defmodule Localize.Inputs.Number.Symbols do
   alias Localize.Inputs.Number.NoNumberSymbolsError
   alias Localize.LanguageTag
   alias Localize.Number.Format
+  alias Localize.Number.Format.Compiler
   alias Localize.Number.Symbol
   alias Localize.Number.System
 
@@ -52,8 +53,9 @@ defmodule Localize.Inputs.Number.Symbols do
 
   * `:minus_sign` — the locale's minus sign character.
 
-  * `:grouping` — the integer digit grouping of the locale's
-    standard number format: `:first` is the size of the group
+  * `:grouping` — the integer digit grouping of the standard
+    number format of the locale in `:number_system`, which is how
+    the components render a number: `:first` is the size of the group
     next to the decimal separator and `:rest` the size of every
     group to its left (`%{first: 3, rest: 3}` for `1,234,567`,
     `%{first: 3, rest: 2}` for `12,34,567`).
@@ -114,6 +116,10 @@ defmodule Localize.Inputs.Number.Symbols do
       iex> info.grouping
       %{first: 3, rest: 2}
 
+      iex> {:ok, info} = Localize.Inputs.Number.Symbols.number_for_locale("te-u-nu-telu")
+      iex> info.grouping
+      %{first: 3, rest: 3}
+
       iex> {:ok, info} = Localize.Inputs.Number.Symbols.number_for_locale(:fa)
       iex> {info.number_system, info.digits}
       {:arabext, "۰۱۲۳۴۵۶۷۸۹"}
@@ -129,7 +135,7 @@ defmodule Localize.Inputs.Number.Symbols do
          {:ok, decimal} <- symbol_string(symbols.decimal, language_tag, number_system),
          {:ok, group} <- symbol_string(symbols.group, language_tag, number_system),
          {:ok, minus_sign} <- symbol_string(symbols.minus_sign, language_tag, number_system),
-         {:ok, grouping} <- Format.default_grouping_for(language_tag) do
+         {:ok, grouping} <- integer_grouping(language_tag, number_system) do
       {:ok,
        struct!(__MODULE__,
          locale: language_tag.matched_locale_id,
@@ -139,7 +145,7 @@ defmodule Localize.Inputs.Number.Symbols do
          decimal: decimal,
          group: group,
          minus_sign: minus_sign,
-         grouping: grouping.integer
+         grouping: grouping
        )}
     end
   end
@@ -160,6 +166,18 @@ defmodule Localize.Inputs.Number.Symbols do
   end
 
   # ── internal ────────────────────────────────────────────────
+
+  # The grouping of the standard pattern in the input's number system:
+  # the one `Localize.Number.to_string/2` writes. A locale can group
+  # its own digits unlike Latin ones (`te-u-nu-telu` groups in threes,
+  # `te` in 3,2), and `Format.default_grouping_for/1` reads only the
+  # locale's default system.
+  defp integer_grouping(language_tag, number_system) do
+    with {:ok, formats} <- Format.formats_for(language_tag, number_system),
+         {:ok, metadata} <- Compiler.format_to_metadata(formats.standard) do
+      {:ok, metadata.grouping.integer}
+    end
+  end
 
   defp resolve_symbols(language_tag, number_system) do
     case Symbol.number_symbols_for(language_tag, number_system) do
