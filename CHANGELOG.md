@@ -22,6 +22,8 @@
 
 * The unit picker's All-units list includes prefixed units: the prefix filter hid `kilogram` and `decade` (and on Localize 1.13.1 `kilometer`, but not `millimeter`). `:include_prefixed` is deprecated and has no effect.
 
+* The All-units list also holds every unit the preferred lists offer, so `foot-per-second` in a US speed picker is in both.
+
 * No two units in a picker share a label: a unit that is the same quantity as another (`day-person`, and `foodcalorie` beside `kilocalorie`) is left out, and others gain their short name, as `calorie` and `foodcalorie`, both カロリー in `ja`.
 
 * The validators ignore a `:min` or `:max` they cannot read, as documented; such a bound was compared as zero, so `max: "1O0"` rejected every positive number.

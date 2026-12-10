@@ -306,7 +306,10 @@ defmodule Localize.Inputs.Number.Unit do
   end
 
   @doc """
-  Returns every known unit name in the given category.
+  Returns every known unit name in the given category: each unit
+  Localize lists for it, and each unit `preferred_unit_names/2`
+  offers for it in any measurement system (`foot-per-second`, a
+  compound unit CLDR does not list).
 
   ### Arguments
 
@@ -333,9 +336,22 @@ defmodule Localize.Inputs.Number.Unit do
   """
   @spec all_unit_names(String.t(), boolean()) :: [String.t()]
   def all_unit_names(category, _include_prefixed \\ false) do
-    Localize.Unit.known_units_by_category()
-    |> Map.get(category, [])
+    known =
+      Localize.Unit.known_units_by_category()
+      |> Map.get(category, [])
+
+    (known ++ curated_unit_names(category))
+    |> Enum.uniq()
     |> Enum.sort()
+  end
+
+  # Every unit the preferred lists offer for a category, in any
+  # measurement system, so that the full list holds them too.
+  defp curated_unit_names(category) do
+    @preferred_by_system
+    |> Map.get(category, %{})
+    |> Map.values()
+    |> List.flatten()
   end
 
   # ── internal ────────────────────────────────────────────────

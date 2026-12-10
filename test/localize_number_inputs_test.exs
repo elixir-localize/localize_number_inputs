@@ -681,6 +681,19 @@ defmodule Localize.NumberInputsTest do
       end
     end
 
+    test "every preferred unit, in every measurement system, is in the full list" do
+      alias Localize.Inputs.Number.Unit
+
+      for category <- Unit.known_categories(), system <- [:metric, :us, :uk] do
+        missing = Unit.preferred_unit_names(category, system) -- Unit.all_unit_names(category)
+        assert missing == [], "#{category} #{system}: #{inspect(missing)}"
+      end
+
+      {:ok, info} = Unit.unit_for_locale("en-US", category: "speed")
+      assert "foot-per-second" in Enum.map(info.preferred_units, &elem(&1, 0))
+      assert "foot-per-second" in Enum.map(info.all_units, &elem(&1, 0))
+    end
+
     test "no two units in a picker have the same label" do
       for {locale, category} <- [
             {:en, "duration"},
