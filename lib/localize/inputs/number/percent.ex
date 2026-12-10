@@ -10,6 +10,14 @@ defmodule Localize.Inputs.Number.Percent do
   `Localize.Inputs.Number.Components.percent_input/1` renders the
   sign beside its field from this data.
 
+  `permille_for_locale/1` gives the same data with the locale's per
+  mille sign (`‰`, or `؉` in `fa` and `ar-EG`) in place of the
+  percent sign. CLDR has no per mille pattern, so the sign goes
+  where the percent pattern puts the percent sign, as
+  `Localize.Number.to_string/2` writes it with `format: :permille`:
+  `45‰` in English, `45 ‰` in German, `‰45` in Turkish.
+  `Localize.Inputs.Number.Components.permille_input/1` renders it.
+
   The pattern comes from `Localize.Number.Format.formats_for/2`
   and is read with `Localize.Number.Format.Compiler.parse/1`; the
   sign comes from `Localize.Number.Symbol.number_symbols_for/2`,
@@ -32,7 +40,9 @@ defmodule Localize.Inputs.Number.Percent do
   * `:language_tag` — the full `t:Localize.LanguageTag.t/0`.
 
   * `:sign` — the locale's percent sign as CLDR writes it,
-    bidi marks included (`"%"`, `"٪"`, `"\u200E%\u200E"` in `ar`).
+    bidi marks included (`"%"`, `"٪"`, `"\u200E%\u200E"` in `ar`),
+    or its per mille sign from `permille_for_locale/1` (`"‰"`,
+    `"؉"`).
 
   * `:position` — `:prefix` when the sign comes before the
     figure, `:suffix` when it follows it.
@@ -107,9 +117,57 @@ defmodule Localize.Inputs.Number.Percent do
   @spec percent_for_locale(LanguageTag.t() | atom() | String.t() | nil) ::
           {:ok, t()} | {:error, Exception.t()}
   def percent_for_locale(locale \\ nil) do
+    for_locale(locale, :percent_sign)
+  end
+
+  @doc """
+  Resolves per mille display data for the given locale.
+
+  The data is that of `percent_for_locale/1` with the locale's per
+  mille sign as `:sign`: CLDR has no per mille pattern, so the sign
+  stands where the percent pattern puts the percent sign.
+
+  ### Arguments
+
+  * `locale` is a locale identifier (atom, string, or
+    `t:Localize.LanguageTag.t/0`). Defaults to
+    `Localize.get_locale/0`.
+
+  ### Returns
+
+  * `{:ok, t()}` on success.
+
+  * `{:error, Exception.t()}` as for `percent_for_locale/1`, with
+    `Localize.Inputs.Number.NoNumberSymbolsError` when the locale
+    has no per mille sign.
+
+  ### Examples
+
+      iex> {:ok, permille} = Localize.Inputs.Number.Percent.permille_for_locale(:en)
+      iex> {permille.sign, permille.position, permille.spacing}
+      {"‰", :suffix, ""}
+
+      iex> {:ok, permille} = Localize.Inputs.Number.Percent.permille_for_locale(:tr)
+      iex> {permille.sign, permille.position}
+      {"‰", :prefix}
+
+      iex> {:ok, permille} = Localize.Inputs.Number.Percent.permille_for_locale(:fa)
+      iex> {permille.sign, permille.position}
+      {"؉", :suffix}
+
+  """
+  @spec permille_for_locale(LanguageTag.t() | atom() | String.t() | nil) ::
+          {:ok, t()} | {:error, Exception.t()}
+  def permille_for_locale(locale \\ nil) do
+    for_locale(locale, :per_mille)
+  end
+
+  # ── internal ────────────────────────────────────────────────
+
+  defp for_locale(locale, symbol) do
     with {:ok, language_tag} <- Localize.validate_locale(locale || Localize.get_locale()),
          {:ok, number_system} <- Localize.Inputs.Number.Symbols.input_number_system(language_tag),
-         {:ok, sign} <- percent_sign(language_tag, number_system),
+         {:ok, sign} <- sign(language_tag, number_system, symbol),
          {:ok, formats} <- Format.formats_for(language_tag, number_system),
          {:ok, tokens} <- positive_tokens(formats),
          figure_format = figure_format(tokens),
@@ -129,11 +187,9 @@ defmodule Localize.Inputs.Number.Percent do
     end
   end
 
-  # ── internal ────────────────────────────────────────────────
-
-  defp percent_sign(language_tag, number_system) do
+  defp sign(language_tag, number_system, symbol) do
     case Symbol.number_symbols_for(language_tag, number_system) do
-      {:ok, %{percent_sign: sign}} when is_binary(sign) and sign != "" ->
+      {:ok, %{^symbol => sign}} when is_binary(sign) and sign != "" ->
         {:ok, sign}
 
       _other ->

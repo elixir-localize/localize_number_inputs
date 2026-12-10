@@ -51,12 +51,14 @@
 .number-input-field.text-center { text-align: center; }
 .number-input-field.text-right  { text-align: right; }
 
-/* ── Percent input ───────────────────────────────────────────── */
+/* ── Percent and per mille inputs ────────────────────────────── */
 
-/* The percent sign sits inside the field's border, on the side the
- * locale's CLDR pattern puts it. The figure's padding on that side
- * gives way to the sign, which carries the locale's own spacing. */
-.percent-input-sign {
+/* The percent or per mille sign sits inside the field's border, on the
+ * side the locale's CLDR percent pattern puts it. The figure's padding
+ * on that side gives way to the sign, which carries the locale's own
+ * spacing. */
+.percent-input-sign,
+.permille-input-sign {
   display: flex;
   align-items: center;
   color: var(--li-fg-muted);
@@ -64,19 +66,23 @@
   user-select: none;
 }
 
-.percent-input-wrapper[data-percent-position="suffix"] .number-input-field {
+.percent-input-wrapper[data-percent-position="suffix"] .number-input-field,
+.permille-input-wrapper[data-permille-position="suffix"] .number-input-field {
   padding-inline-end: 0;
 }
 
-.percent-input-wrapper[data-percent-position="suffix"] .percent-input-sign {
+.percent-input-wrapper[data-percent-position="suffix"] .percent-input-sign,
+.permille-input-wrapper[data-permille-position="suffix"] .permille-input-sign {
   padding-inline: 0.15rem 0.75rem;
 }
 
-.percent-input-wrapper[data-percent-position="prefix"] .number-input-field {
+.percent-input-wrapper[data-percent-position="prefix"] .number-input-field,
+.permille-input-wrapper[data-permille-position="prefix"] .number-input-field {
   padding-inline-start: 0;
 }
 
-.percent-input-wrapper[data-percent-position="prefix"] .percent-input-sign {
+.percent-input-wrapper[data-percent-position="prefix"] .percent-input-sign,
+.permille-input-wrapper[data-permille-position="prefix"] .permille-input-sign {
   padding-inline: 0.75rem 0.15rem;
 }
 

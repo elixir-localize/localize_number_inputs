@@ -77,6 +77,8 @@ defmodule Localize.Inputs.Number.FormatterOptionsTest do
         {:decimal_character_alternative, "\u066A"},
         {:decimal_character_alternative, "\uFE6A"},
         {:decimal_character_alternative, "\uFF05"},
+        {:decimal_character_alternative, "\u2030"},
+        {:decimal_character_alternative, "\u0609"},
         {:decimal_character_alternative, <<0xFF>>},
         {:decimal_character_alternative, "e"},
         {:decimal_character_alternative, "E"},

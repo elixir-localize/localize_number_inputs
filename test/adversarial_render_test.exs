@@ -102,6 +102,33 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe "permille_input/1" do
+    test "renders for every adversarial :locale" do
+      for locale <- @bad_atoms ++ @bad_strings do
+        assert_no_raise(fn -> render(:permille_input, locale: locale) end,
+          context: "locale=#{inspect(locale)}"
+        )
+      end
+    end
+
+    test "renders for every adversarial :value" do
+      for value <- @bad_numbers ++ [Decimal.new("NaN"), Decimal.new("Infinity"), 1.0e308, -0.0] do
+        assert_no_raise(fn -> render(:permille_input, value: value) end,
+          context: "value=#{inspect(value)}"
+        )
+      end
+    end
+
+    test "renders for every adversarial :min, :max and :decimals" do
+      for bound <- @bad_bounds,
+          attribute <- [:min, :max, :decimals] do
+        assert_no_raise(fn -> render(:permille_input, [{attribute, bound}]) end,
+          context: "#{attribute}=#{inspect(bound)}"
+        )
+      end
+    end
+  end
+
   describe "unit_input/1" do
     test "renders for every adversarial :locale" do
       for locale <- @bad_atoms ++ @bad_strings do
@@ -140,6 +167,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
       cases = [
         {:number_input, [value: "1\xFF"]},
         {:percent_input, [value: "1\xFF"]},
+        {:permille_input, [value: "1\xFF"]},
         {:unit_input, [value: "1\xFF"]},
         {:unit_input, [value: %{"amount" => "1\xFF", "unit" => "meter"}]},
         {:unit_input, [value: %{"amount" => "1", "unit" => "met\xFFer"}]},
@@ -163,7 +191,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     test "a form field holding one renders as valid UTF-8" do
       form = Phoenix.HTML.FormData.to_form(%{"number_input" => "1\xFF"}, as: :event)
 
-      for component <- [:number_input, :percent_input] do
+      for component <- [:number_input, :percent_input, :permille_input] do
         html = render_html(component, form: form, field: :number_input)
         assert String.valid?(html), "#{component}"
         assert html =~ "1\uFFFD", "#{component}"
@@ -181,7 +209,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
             -0.0,
             0
           ],
-          component <- [:number_input, :percent_input, :unit_input] do
+          component <- [:number_input, :percent_input, :permille_input, :unit_input] do
         html = render_html(component, value: value)
         context = "#{component} #{inspect(value)}"
         assert html =~ ~s(value="0"), context
@@ -202,7 +230,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
 
   describe "a value of NaN or Infinity" do
     test "typed text renders as typed" do
-      for component <- [:number_input, :percent_input, :unit_input],
+      for component <- [:number_input, :percent_input, :permille_input, :unit_input],
           text <- ["NaN", "-Infinity", "inf"] do
         html = render_html(component, value: text)
         assert html =~ ~s(value="#{text}"), "#{component} #{text}"
@@ -214,6 +242,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
           {component, overrides} <- [
             {:number_input, [value: value]},
             {:percent_input, [value: value]},
+            {:permille_input, [value: value]},
             {:unit_input, [value: value]},
             {:unit_input, [value: %{"amount" => value, "unit" => "meter"}]}
           ] do
@@ -243,6 +272,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
           {component, overrides} <- [
             {:number_input, [value: value]},
             {:percent_input, [value: value]},
+            {:permille_input, [value: value]},
             {:unit_input, [value: value]},
             {:unit_input, [value: %{"amount" => value, "unit" => "meter"}]}
           ] do
@@ -271,6 +301,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
           {component, overrides} <- [
             {:number_input, [value: value, locale: locale]},
             {:percent_input, [value: value, locale: locale]},
+            {:permille_input, [value: value, locale: locale]},
             {:unit_input, [value: %{"amount" => value, "unit" => "meter"}, locale: locale]}
           ] do
         html = render_html(component, overrides)
@@ -413,11 +444,12 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
   describe "any attribute" do
     @bad_values [%{}, [1, 2], {:tuple}, 1.5, :garbage, "garbage"]
 
-    test "percent_input renders for adversarial :align, :js, :placeholder and :id" do
-      for attribute <- [:align, :js, :placeholder, :id, :class, :input_class],
+    test "percent_input and permille_input render for adversarial :align, :js, :placeholder and :id" do
+      for component <- [:percent_input, :permille_input],
+          attribute <- [:align, :js, :placeholder, :id, :class, :input_class],
           value <- @bad_values do
-        assert_no_raise(fn -> render(:percent_input, [{attribute, value}]) end,
-          context: "#{attribute}=#{inspect(value)}"
+        assert_no_raise(fn -> render(component, [{attribute, value}]) end,
+          context: "#{component} #{attribute}=#{inspect(value)}"
         )
       end
     end
@@ -452,7 +484,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
 
   describe ":formatter_options" do
     test "options that are not options, or have no valid entry, are dropped" do
-      for component <- [:number_input, :percent_input, :unit_input],
+      for component <- [:number_input, :percent_input, :permille_input, :unit_input],
           options <- [
             "decimal_character_alternative",
             :allow_decimal_padding,
@@ -530,6 +562,9 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
 
         :percent_input ->
           Components.percent_input(assigns)
+
+        :permille_input ->
+          Components.permille_input(assigns)
 
         :unit_input ->
           Components.unit_input(Map.put(assigns, :field, :unit_input))

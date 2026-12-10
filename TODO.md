@@ -2,11 +2,9 @@
 
 Work on the locale-aware number and unit inputs. Items 32 and 33 come from the Mishka CMS review in `~/Development/localize/mishka-gaps.md`.
 
-## Open
-
-* [ ] **`<.permille_input>`** — a per mille input beside `percent_input/1`: the user types the figure (`45`), the locale's `‰` sits beside the field where its percent pattern puts the sign (CLDR has no per mille pattern), and the value is the exact fraction (`0.045`). Needs `Parser.parse_permille/2` (Localize `format: :permille`), `Validator.validate_permille/2` and `Changeset.validate_permille/3` with bounds in per mille figures; for 0.5.0.
-
 ## Done
+
+* [x] **`<.permille_input>`** — `permille_input/1`, `Parser.parse_permille/2`, `Validator.validate_permille/2`, `Changeset.validate_permille/3` and `Percent.permille_for_locale/1`; the hook strips `‰` and `؉` from pastes. 657 locales render and parse back. 2026-12-10, for v0.5.0.
 
 * [x] **Require Localize 1.14** — `~> 1.14`, relocked at 1.14.0; regression tests for native/finance/traditio rendering, "0.125", a non-own system's grouping and 40-digit parsing; lumen exclusion and the parser's NaN/infinity workaround removed. 2026-12-10.
 

@@ -284,6 +284,76 @@ defmodule Localize.NumberInputsTest do
     end
   end
 
+  describe "Parser.parse_permille/2" do
+    test "reads the figure, with or without the locale's sign, as a fraction" do
+      cases = [
+        {"45", :en, "0.045"},
+        {"45‰", :en, "0.045"},
+        {"12,5 ‰", :de, "0.0125"},
+        {"‰45", :tr, "0.045"},
+        {"‰ 45", :eu, "0.045"},
+        {"۴۵؉", :fa, "0.045"},
+        {"٤٥؉", :"ar-EG", "0.045"},
+        {"-45‰", :en, "-0.045"},
+        {"(45‰)", :en, "-0.045"},
+        {"‰-45", :tr, "-0.045"},
+        {"1,234.5‰", :en, "1.2345"}
+      ]
+
+      for {text, locale, expected} <- cases do
+        assert {:ok, decimal} =
+                 Localize.Inputs.Number.Parser.parse_permille(text, locale: locale),
+               "#{locale} #{inspect(text)}"
+
+        assert Decimal.equal?(decimal, Decimal.new(expected)), "#{locale} #{inspect(text)}"
+      end
+    end
+
+    test "divides exactly" do
+      assert {:ok, Decimal.new("0.029")} ==
+               Localize.Inputs.Number.Parser.parse_permille("29", locale: :en)
+    end
+
+    test "refuses a group separator where the locale does not group" do
+      for {text, locale} <- [{"12.50 ‰", :de}, {"12,34‰", :en}] do
+        assert {:error, %Localize.InvalidValueError{}} =
+                 Localize.Inputs.Number.Parser.parse_permille(text, locale: locale),
+               inspect({text, locale})
+      end
+    end
+
+    test "returns nil for a blank figure" do
+      for text <- [nil, "", "   ", "‎"] do
+        assert {:ok, nil} = Localize.Inputs.Number.Parser.parse_permille(text, locale: :en)
+      end
+    end
+
+    test "returns an error for text that is no per mille, a percent included" do
+      for text <- ["‰", "45‰‰", "‰45‰", "forty", "45%"] do
+        assert {:error, _} = Localize.Inputs.Number.Parser.parse_permille(text, locale: :en),
+               inspect(text)
+      end
+    end
+
+    test "NaN and Infinity are a Localize.InvalidValueError" do
+      for text <- @non_finite ++ ["NaN‰", "∞ ‰"], locale <- [:en, :de, :fa] do
+        assert {:error, %Localize.InvalidValueError{value: ^text}} =
+                 Localize.Inputs.Number.Parser.parse_permille(text, locale: locale),
+               "#{locale} #{inspect(text)}"
+      end
+    end
+
+    test "returns an error for input that is not a string, or options that are not a keyword list" do
+      for value <- [45, Decimal.new("45"), :bogus, %{}] do
+        assert {:error, %ArgumentError{}} =
+                 Localize.Inputs.Number.Parser.parse_permille(value, locale: :en)
+      end
+
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Inputs.Number.Parser.parse_permille("45", :en)
+    end
+  end
+
   describe "Validator.validate_percent/2" do
     test "a figure padded with trailing zeros passes :decimals" do
       {:ok, fraction} = Localize.Inputs.Number.Parser.parse_percent("45.000000", locale: :en)
@@ -329,6 +399,51 @@ defmodule Localize.NumberInputsTest do
         assert {:error, %{errors: [number: "is not a number"]}} =
                  Localize.Inputs.Number.Validator.validate_percent(value, max: 100)
       end
+    end
+  end
+
+  describe "Validator.validate_permille/2" do
+    test "checks the bounds and decimals as per mille figures" do
+      validator = Localize.Inputs.Number.Validator
+
+      assert :ok = validator.validate_permille(Decimal.new("1"), max: 1000)
+      assert :ok = validator.validate_permille(Decimal.new("0.0455"), decimals: 1)
+      assert :ok = validator.validate_permille(0.029, max: 29, decimals: 0)
+      assert :ok = validator.validate_permille("0.045", min: 45, max: 45)
+
+      assert {:error, %{errors: [max: "must be at most 1000"]}} =
+               validator.validate_permille(Decimal.new("1.001"), max: 1000)
+
+      assert {:error, %{errors: [min: "must be at least 0"]}} =
+               validator.validate_permille(Decimal.new("-0.001"), min: 0)
+
+      assert {:error, %{errors: [decimals: _]}} =
+               validator.validate_permille(Decimal.new("0.04555"), decimals: 1)
+    end
+
+    test "a figure padded with trailing zeros passes :decimals" do
+      {:ok, fraction} = Localize.Inputs.Number.Parser.parse_permille("45.000000", locale: :en)
+      assert :ok == Localize.Inputs.Number.Validator.validate_permille(fraction, decimals: 0)
+    end
+
+    test "rejects a blank required value, a NaN, an infinity and text that is not a number" do
+      validator = Localize.Inputs.Number.Validator
+
+      assert {:error, %{errors: [required: _]}} = validator.validate_permille(nil, required: true)
+      assert {:error, %{errors: [number: _]}} = validator.validate_permille(Decimal.new("NaN"))
+
+      assert {:error, %{errors: [number: "is not a finite number"]}} =
+               validator.validate_permille(Decimal.new("Infinity"), max: 1000)
+
+      for value <- ["45 ‰", "\xFF", %{}] do
+        assert {:error, %{errors: [number: "is not a number"]}} =
+                 validator.validate_permille(value, max: 1000)
+      end
+    end
+
+    test "options that are not a keyword list are an error" do
+      assert {:error, %Localize.InvalidValueError{}} =
+               Localize.Inputs.Number.Validator.validate_permille(Decimal.new("0.045"), %{max: 1})
     end
   end
 
@@ -550,6 +665,33 @@ defmodule Localize.NumberInputsTest do
 
       refute changeset.valid?
       assert changeset.errors == [rate: {"is not a number", [validation: :number]}]
+    end
+  end
+
+  describe "Changeset.validate_permille/3" do
+    test "checks the field as per mille figures" do
+      changeset =
+        {%{}, %{rate: :decimal}}
+        |> Ecto.Changeset.cast(%{"rate" => Decimal.new("0.045")}, [:rate])
+        |> Localize.Inputs.Number.Changeset.validate_permille(:rate, min: 0, max: 40)
+
+      assert changeset.errors == [rate: {"must be at most 40", [validation: :max]}]
+
+      changeset =
+        {%{}, %{rate: :decimal}}
+        |> Ecto.Changeset.cast(%{"rate" => Decimal.new("0.045")}, [:rate])
+        |> Localize.Inputs.Number.Changeset.validate_permille(:rate, max: 1000)
+
+      assert changeset.valid?
+    end
+
+    test "options that are not a keyword list add an :options error" do
+      changeset =
+        {%{}, %{rate: :decimal}}
+        |> Ecto.Changeset.cast(%{"rate" => Decimal.new("0.045")}, [:rate])
+        |> Localize.Inputs.Number.Changeset.validate_permille(:rate, :bogus)
+
+      assert [rate: {_message, [validation: :options]}] = changeset.errors
     end
   end
 

@@ -16,6 +16,9 @@ defmodule Localize.Inputs.Number.Parser do
   * `parse_percent/2` reads a percent input's figure and returns
     the fraction, so `"45"` is `Decimal.new("0.45")`.
 
+  * `parse_permille/2` does the same for a per mille input, so
+    `"45"` is `Decimal.new("0.045")`.
+
   * `to_canonical/1` writes a number in the plain form the
     components put in `data-amount` and the bound attributes.
 
@@ -171,7 +174,63 @@ defmodule Localize.Inputs.Number.Parser do
           {:ok, Decimal.t() | nil} | {:error, Exception.t()}
   def parse_percent(string, options \\ []) do
     with :ok <- check_options(options) do
-      percent_from(string, options)
+      fraction_from(string, :percent, options)
+    end
+  end
+
+  @doc """
+  Parses a locale-formatted per mille from a user-typed string and
+  returns its value: `"45"` and `"45 ‰"` are `0.045`.
+
+  The string is the figure `Localize.Inputs.Number.Components.permille_input/1`
+  submits, with or without the locale's per mille sign, which stands
+  where the locale's percent pattern puts the percent sign. The figure
+  is divided by 1000 by moving the decimal point, so the value is
+  exact: `"29"` is `Decimal.new("0.029")`.
+
+  ### Arguments
+
+  * `string` is the raw user input.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:locale`, `:number_system` and `:grouping` — as for
+    `parse_percent/2`.
+
+  ### Returns
+
+  * `{:ok, Decimal.t()}`, the value as a fraction.
+
+  * `{:ok, nil}` for blank input: `nil`, or a string of only
+    whitespace and direction marks.
+
+  * `{:error, Exception.t()}` when the string is not a per mille
+    in the locale, the locale is not valid, the input is not a
+    string, or `options` is not a keyword list (a
+    `Localize.InvalidValueError`).
+
+  ### Examples
+
+      iex> Localize.Inputs.Number.Parser.parse_permille("45", locale: :en)
+      {:ok, Decimal.new("0.045")}
+
+      iex> Localize.Inputs.Number.Parser.parse_permille("12,5 ‰", locale: :de)
+      {:ok, Decimal.new("0.0125")}
+
+      iex> Localize.Inputs.Number.Parser.parse_permille("‰45", locale: :tr)
+      {:ok, Decimal.new("0.045")}
+
+      iex> Localize.Inputs.Number.Parser.parse_permille("", locale: :en)
+      {:ok, nil}
+
+  """
+  @spec parse_permille(String.t() | nil, Keyword.t()) ::
+          {:ok, Decimal.t() | nil} | {:error, Exception.t()}
+  def parse_permille(string, options \\ []) do
+    with :ok <- check_options(options) do
+      fraction_from(string, :permille, options)
     end
   end
 
@@ -355,11 +414,13 @@ defmodule Localize.Inputs.Number.Parser do
      ArgumentError.exception("parse_number/2 expects a binary or nil; got #{inspect(other)}")}
   end
 
-  defp percent_from(nil, _options) do
+  # A percent and a per mille are read by the locale's percent pattern,
+  # with its percent or per mille sign, and divided by 100 or 1000.
+  defp fraction_from(nil, _format, _options) do
     {:ok, nil}
   end
 
-  defp percent_from(string, options) when is_binary(string) do
+  defp fraction_from(string, format, options) when is_binary(string) do
     if blank?(string) do
       {:ok, nil}
     else
@@ -367,7 +428,7 @@ defmodule Localize.Inputs.Number.Parser do
         parser_options =
           parser_options
           |> Keyword.put(:number, :decimal)
-          |> Keyword.put(:format, :percent)
+          |> Keyword.put(:format, format)
 
         string
         |> normalize()
@@ -376,9 +437,9 @@ defmodule Localize.Inputs.Number.Parser do
     end
   end
 
-  defp percent_from(other, _options) do
+  defp fraction_from(other, format, _options) do
     {:error,
-     ArgumentError.exception("parse_percent/2 expects a binary or nil; got #{inspect(other)}")}
+     ArgumentError.exception("parse_#{format}/2 expects a binary or nil; got #{inspect(other)}")}
   end
 
   # Groups are checked against the sizes the locale writes, so a mistyped

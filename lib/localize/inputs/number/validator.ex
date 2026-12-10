@@ -8,6 +8,9 @@ defmodule Localize.Inputs.Number.Validator do
   * `validate_percent/2` does the same for a percent, with the
     bounds and decimals in percent figures (`max: 100`).
 
+  * `validate_permille/2` does the same for a per mille, in per
+    mille figures (`max: 1000`).
+
   * `validate_unit/2` checks a unit input's amount and that its
     unit is one the picker for the category offers.
 
@@ -162,7 +165,69 @@ defmodule Localize.Inputs.Number.Validator do
           :ok | {:error, ValidationError.t() | Localize.InvalidValueError.t()}
   def validate_percent(value, options \\ []) do
     value
-    |> percent_figure()
+    |> figure(2)
+    |> validate_number(options)
+  end
+
+  @doc """
+  Validates a per mille value against bounds, precision, and
+  required-ness.
+
+  The value is a fraction, as
+  `Localize.Inputs.Number.Parser.parse_permille/2` returns it
+  (`0.045`), and the options are per mille figures, as
+  `Localize.Inputs.Number.Components.permille_input/1` takes them:
+  `max: 1000` is 1000‰, and `decimals: 1` allows `45.5‰`. The value
+  is multiplied by 1000 by moving its decimal point, so the checks
+  are exact.
+
+  ### Arguments
+
+  * `value` is a `Decimal`, an integer, a float, a string in
+    canonical form such as `"0.045"`, or `nil`. Anything else fails
+    as not a number, as in `validate_number/2`.
+
+  * `options` is a keyword list of options.
+
+  ### Options
+
+  * `:required` — when `true`, `nil` is rejected.
+
+  * `:min` — minimum allowed per mille figure.
+
+  * `:max` — maximum allowed per mille figure.
+
+  * `:decimals` — maximum number of fractional digits of the per
+    mille figure. Trailing zeros are not counted.
+
+  ### Returns
+
+  * `:ok` when every check passes.
+
+  * `{:error, %Localize.Inputs.ValidationError{errors: [{atom(),
+    String.t()}]}}` with one entry per failing check, as
+    `validate_number/2` returns them, the bounds in the messages
+    being per mille figures.
+
+  * `{:error, %Localize.InvalidValueError{}}` when `options` is not
+    a keyword list.
+
+  ### Examples
+
+      iex> Localize.Inputs.Number.Validator.validate_permille(Decimal.new("0.045"), min: 0, max: 1000)
+      :ok
+
+      iex> {:error, %Localize.Inputs.ValidationError{errors: errors}} =
+      ...>   Localize.Inputs.Number.Validator.validate_permille(Decimal.new("0.045"), max: 40)
+      iex> errors
+      [{:max, "must be at most 40"}]
+
+  """
+  @spec validate_permille(term(), Keyword.t()) ::
+          :ok | {:error, ValidationError.t() | Localize.InvalidValueError.t()}
+  def validate_permille(value, options \\ []) do
+    value
+    |> figure(3)
     |> validate_number(options)
   end
 
@@ -250,33 +315,34 @@ defmodule Localize.Inputs.Number.Validator do
     end
   end
 
-  # The percent figure of a fraction, exactly: 0.29 is 29. A NaN, an
-  # infinity and anything that is not a number are left as they are for
+  # The figure of a fraction, exactly: as a percent (`places` 2) 0.29 is
+  # 29, and as a per mille (3) 0.029 is 29. A NaN, an infinity and
+  # anything that is not a number are left as they are for
   # `validate_number/2` to report or pass.
-  defp percent_figure(%Decimal{coef: coef, exp: exp} = value) when is_integer(coef) do
-    struct!(value, exp: exp + 2)
+  defp figure(%Decimal{coef: coef, exp: exp} = value, places) when is_integer(coef) do
+    struct!(value, exp: exp + places)
   end
 
-  defp percent_figure(value) when is_integer(value) do
+  defp figure(value, places) when is_integer(value) do
     value
     |> Decimal.new()
-    |> percent_figure()
+    |> figure(places)
   end
 
-  defp percent_figure(value) when is_float(value) do
+  defp figure(value, places) when is_float(value) do
     value
     |> Decimal.from_float()
-    |> percent_figure()
+    |> figure(places)
   end
 
-  defp percent_figure(value) when is_binary(value) do
+  defp figure(value, places) when is_binary(value) do
     case Parser.parse_decimal(value) do
-      {:ok, decimal} -> percent_figure(decimal)
+      {:ok, decimal} -> figure(decimal, places)
       :error -> value
     end
   end
 
-  defp percent_figure(value) do
+  defp figure(value, _places) do
     value
   end
 

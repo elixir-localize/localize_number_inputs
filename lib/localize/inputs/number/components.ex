@@ -3,8 +3,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
   defmodule Localize.Inputs.Number.Components do
     @moduledoc """
     HEEx components for locale-aware number input:
-    `number_input/1`, `percent_input/1`, `unit_input/1` and
-    `unit_picker/1`.
+    `number_input/1`, `percent_input/1`, `permille_input/1`,
+    `unit_input/1` and `unit_picker/1`.
 
     The module is compiled only when the host application
     depends on `:phoenix_live_view` and `:gettext`.
@@ -414,12 +414,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-locale={@locale_data.locale}
         data-decimal={@locale_data.decimal}
         data-group={@locale_data.group}
-        data-grouping={grouping_attr(@percent.grouping || @locale_data.grouping)}
+        data-grouping={grouping_attr(@sign_data.grouping || @locale_data.grouping)}
         data-number-system={@locale_data.number_system}
         data-digits={@locale_data.digits}
         data-minus={@locale_data.minus_sign}
-        data-percent={@percent.sign}
-        data-percent-position={@percent.position}
+        data-percent={@sign_data.sign}
+        data-percent-position={@sign_data.position}
         data-decimals={value_attr(@decimals)}
         data-min={value_attr(@min)}
         data-max={value_attr(@max)}
@@ -428,7 +428,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         id={"#{@id}-wrapper"}
         dir="ltr"
       >
-        <span :if={@percent.position == :prefix} class="percent-input-sign">{@percent.sign <> @percent.spacing}</span>
+        <span :if={@sign_data.position == :prefix} class="percent-input-sign">{@sign_data.sign <> @sign_data.spacing}</span>
         <input
           type="text"
           inputmode="decimal"
@@ -442,7 +442,125 @@ if Code.ensure_loaded?(Phoenix.Component) and
           placeholder={@placeholder}
           {@rest}
         />
-        <span :if={@percent.position == :suffix} class="percent-input-sign">{@percent.spacing <> @percent.sign}</span>
+        <span :if={@sign_data.position == :suffix} class="percent-input-sign">{@sign_data.spacing <> @sign_data.sign}</span>
+      </div>
+      """
+    end
+
+    @doc """
+    Locale-aware per mille input.
+
+    The user types the figure (`45`) and the field shows the
+    locale's per mille sign beside it. CLDR has no per mille
+    pattern, so the sign stands where the locale's percent pattern
+    puts the percent sign, as `Localize.Number.to_string/2` writes
+    it with `format: :permille`: `45‰` in `en`, `45 ‰` in `de`,
+    `‰45` in `tr`, `۴۵؉` in `fa`. The sign comes from
+    `Localize.Inputs.Number.Percent.permille_for_locale/1`; the
+    field behaves as `percent_input/1` does in every other way.
+
+    The value is a fraction: a value of `0.045` shows as `45`. The
+    form submits the figure as the user saw it; read it back as a
+    fraction with `Localize.Inputs.Number.Parser.parse_permille/2`,
+    which also reads a figure typed with the sign (`"45 ‰"`), and
+    validate it with
+    `Localize.Inputs.Number.Changeset.validate_permille/3`. The
+    hook takes the sign out of pasted text, so pasting `45‰` puts
+    `45` in the field.
+
+    ### Arguments
+
+    * `assigns` — see the per-attribute documentation below.
+
+    ### Attributes
+
+    * `:form`, `:field`, `:name`, `:id`, `:locale`, `:align`,
+      `:placeholder`, `:js`, `:formatter_options`, `:class` and
+      `:input_class` — as for `percent_input/1`.
+
+    * `:value` — the value to show. A `Decimal`, an integer or a
+      float is the fraction (`0.045` shows as `45`); a string is
+      text the user typed, which shows as the figure it reads as,
+      or as typed when it is not a per mille. Otherwise pulled
+      from `@form[@field]`.
+
+    * `:min`, `:max` — bounds on the figure, so `max={1000}` is
+      1000‰.
+
+    * `:decimals` — maximum fractional digits of the figure:
+      `decimals={1}` allows `45.5‰`. A value with more is shown
+      with all its digits, never rounded.
+
+    ### Returns
+
+    * A `Phoenix.LiveView.Rendered` struct containing the input
+      markup.
+
+    ### Examples
+
+        <.permille_input form={@form} field={:alcohol_limit} min={0} max={1000} />
+        <.permille_input name="gradient" value={Decimal.new("0.045")} />
+
+    """
+    attr(:form, Phoenix.HTML.Form, default: nil)
+    attr(:field, :atom, default: nil)
+    attr(:name, :string, default: nil)
+    attr(:id, :string, default: nil)
+    attr(:value, :any, default: nil)
+    attr(:locale, :any, default: nil)
+    attr(:min, :any, default: nil)
+    attr(:max, :any, default: nil)
+    attr(:decimals, :integer, default: nil)
+    attr(:align, :atom, default: :left, values: [:left, :right, :center])
+    attr(:placeholder, :string, default: nil)
+    attr(:js, :boolean, default: true)
+    attr(:formatter_options, :any, default: nil)
+    attr(:class, :string, default: nil)
+    attr(:input_class, :string, default: nil)
+    attr(:rest, :global, include: ~w(disabled readonly required autofocus))
+
+    def permille_input(assigns) do
+      assigns =
+        assigns
+        |> assign_common()
+        |> assign_permille()
+
+      ~H"""
+      <div
+        class={["number-input-wrapper", "permille-input-wrapper", @class]}
+        data-locale-input="number"
+        data-locale={@locale_data.locale}
+        data-decimal={@locale_data.decimal}
+        data-group={@locale_data.group}
+        data-grouping={grouping_attr(@sign_data.grouping || @locale_data.grouping)}
+        data-number-system={@locale_data.number_system}
+        data-digits={@locale_data.digits}
+        data-minus={@locale_data.minus_sign}
+        data-permille={@sign_data.sign}
+        data-permille-position={@sign_data.position}
+        data-decimals={value_attr(@decimals)}
+        data-min={value_attr(@min)}
+        data-max={value_attr(@max)}
+        data-formatter-options={FormatterOptions.encode(@formatter_options)}
+        phx-hook={hook_name(@js)}
+        id={"#{@id}-wrapper"}
+        dir="ltr"
+      >
+        <span :if={@sign_data.position == :prefix} class="permille-input-sign">{@sign_data.sign <> @sign_data.spacing}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          name={@name}
+          id={@id}
+          value={@formatted_value}
+          data-amount={@plain_amount}
+          class={["number-input-field", "permille-input-field", text_align_class(@align), @input_class]}
+          autocomplete="off"
+          dir="ltr"
+          placeholder={@placeholder}
+          {@rest}
+        />
+        <span :if={@sign_data.position == :suffix} class="permille-input-sign">{@sign_data.spacing <> @sign_data.sign}</span>
       </div>
       """
     end
@@ -475,85 +593,108 @@ if Code.ensure_loaded?(Phoenix.Component) and
     end
 
     defp assign_percent(assigns) do
-      percent = safe_percent_for_locale(assigns.language_tag)
+      assign_fraction(assigns, :percent, safe_sign_for_locale(assigns.language_tag, :percent))
+    end
 
+    defp assign_permille(assigns) do
+      assign_fraction(assigns, :permille, safe_sign_for_locale(assigns.language_tag, :permille))
+    end
+
+    defp assign_fraction(assigns, kind, sign_data) do
       {formatted, plain_amount} =
-        format_percent_value(assigns.value, assigns.language_tag, percent)
+        format_fraction_value(assigns.value, assigns.language_tag, kind, sign_data)
 
       assigns
-      |> assign(:percent, percent)
+      |> assign(:sign_data, sign_data)
       |> assign(:formatted_value, formatted)
       |> assign(:plain_amount, plain_amount)
     end
 
-    # A percent input shows the figure, the value times 100. A string is
-    # text the user typed, the figure with or without the sign: it shows as
-    # the figure it reads as, or as typed when it is no percent, so the
-    # user can correct it. Multiplying moves the decimal point, so the
-    # figure is exact: 0.29 shows as 29, never 28.999999999999996.
-    defp format_percent_value(_value, nil, _percent) do
+    # A percent input shows the figure, the value times 100, and a per
+    # mille input the value times 1000. A string is text the user typed,
+    # the figure with or without the sign: it shows as the figure it
+    # reads as, or as typed when it does not read, so the user can
+    # correct it. Multiplying moves the decimal point, so the figure is
+    # exact: 0.29 shows as 29, never 28.999999999999996.
+    defp format_fraction_value(_value, nil, _kind, _sign_data) do
       {"", nil}
     end
 
-    defp format_percent_value(value, language_tag, percent) when is_binary(value) do
-      case Localize.Inputs.Number.Parser.parse_percent(value, locale: language_tag) do
+    defp format_fraction_value(value, language_tag, kind, sign_data) when is_binary(value) do
+      case parse_fraction(value, language_tag, kind) do
         {:ok, nil} -> {"", nil}
-        {:ok, fraction} -> format_percent_value(fraction, language_tag, percent)
+        {:ok, fraction} -> format_fraction_value(fraction, language_tag, kind, sign_data)
         {:error, _} -> {String.replace_invalid(value), nil}
       end
     end
 
     # A value too wide to write out renders blank before its figure
     # is built: multiplying `1e1000000` by 100 would expand it.
-    defp format_percent_value(value, language_tag, percent) do
+    defp format_fraction_value(value, language_tag, kind, sign_data) do
       if Localize.Inputs.Number.Parser.representable?(value) do
         value
         |> without_negative_zero()
-        |> percent_figure()
-        |> format_figure(language_tag, percent)
+        |> figure(places(kind))
+        |> format_figure(language_tag, sign_data)
       else
         {"", nil}
       end
     end
 
+    defp parse_fraction(value, language_tag, :percent) do
+      Localize.Inputs.Number.Parser.parse_percent(value, locale: language_tag)
+    end
+
+    defp parse_fraction(value, language_tag, :permille) do
+      Localize.Inputs.Number.Parser.parse_permille(value, locale: language_tag)
+    end
+
+    defp places(:percent) do
+      2
+    end
+
+    defp places(:permille) do
+      3
+    end
+
     # The figure is grouped as the locale writes a percent, which is not
     # always as it writes a number: Bengali writes `1,23,456` and
     # `123,456%`, and `parse_percent/2` reads the figure back by the
-    # percent pattern's groups.
+    # percent pattern's groups. A per mille takes the percent pattern.
     defp format_figure(%Decimal{} = figure, language_tag, %Percent{figure_format: format})
          when is_binary(format) do
       format_number(figure, language_tag, format: format)
     end
 
-    defp format_figure(figure, language_tag, _percent) do
+    defp format_figure(figure, language_tag, _sign_data) do
       format_value(figure, language_tag)
     end
 
     # A whole figure is built on the coefficient, since
     # `Decimal.to_string/2` writes zero times 100 as "000".
-    defp percent_figure(%Decimal{coef: coef, exp: exp} = value)
-         when is_integer(coef) and exp + 2 > 0 do
-      struct!(value, coef: coef * Integer.pow(10, exp + 2), exp: 0)
+    defp figure(%Decimal{coef: coef, exp: exp} = value, places)
+         when is_integer(coef) and exp + places > 0 do
+      struct!(value, coef: coef * Integer.pow(10, exp + places), exp: 0)
     end
 
-    defp percent_figure(%Decimal{coef: coef, exp: exp} = value) when is_integer(coef) do
-      struct!(value, exp: exp + 2)
+    defp figure(%Decimal{coef: coef, exp: exp} = value, places) when is_integer(coef) do
+      struct!(value, exp: exp + places)
     end
 
-    defp percent_figure(value) when is_integer(value) do
+    defp figure(value, places) when is_integer(value) do
       value
       |> Decimal.new()
-      |> percent_figure()
+      |> figure(places)
     end
 
-    defp percent_figure(value) when is_float(value) do
+    defp figure(value, places) when is_float(value) do
       value
       |> Decimal.from_float()
-      |> percent_figure()
+      |> figure(places)
     end
 
     # NaN, an infinity and anything that is not a number render blank.
-    defp percent_figure(_value) do
+    defp figure(_value, _places) do
       nil
     end
 
@@ -1212,25 +1353,37 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
-    defp safe_percent_for_locale(nil) do
-      default_percent()
+    defp safe_sign_for_locale(nil, kind) do
+      default_sign(kind)
     end
 
-    defp safe_percent_for_locale(language_tag) do
-      case Percent.percent_for_locale(language_tag) do
-        {:ok, percent} ->
-          percent
+    defp safe_sign_for_locale(language_tag, kind) do
+      case sign_for_locale(language_tag, kind) do
+        {:ok, sign_data} ->
+          sign_data
 
         _ ->
-          case Percent.percent_for_locale(:en) do
-            {:ok, percent} -> percent
-            _ -> default_percent()
+          case sign_for_locale(:en, kind) do
+            {:ok, sign_data} -> sign_data
+            _ -> default_sign(kind)
           end
       end
     end
 
-    defp default_percent do
+    defp sign_for_locale(locale, :percent) do
+      Percent.percent_for_locale(locale)
+    end
+
+    defp sign_for_locale(locale, :permille) do
+      Percent.permille_for_locale(locale)
+    end
+
+    defp default_sign(:percent) do
       struct!(Percent, sign: "%", position: :suffix, spacing: "")
+    end
+
+    defp default_sign(:permille) do
+      struct!(Percent, sign: "‰", position: :suffix, spacing: "")
     end
 
     defp safe_unit_for_locale(nil, _options) do

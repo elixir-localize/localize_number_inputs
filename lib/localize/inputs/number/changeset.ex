@@ -21,8 +21,10 @@ if Code.ensure_loaded?(Ecto.Changeset) do
 
     The submitted text is in the user's locale, so parse it before
     casting: `Localize.Inputs.Number.Parser.parse_number/2` for a
-    number, and `Localize.Inputs.Number.Parser.parse_percent/2` for
-    a percent, which returns the fraction (`"45"` is `0.45`).
+    number, `Localize.Inputs.Number.Parser.parse_percent/2` for a
+    percent, which returns the fraction (`"45"` is `0.45`), and
+    `Localize.Inputs.Number.Parser.parse_permille/2` for a per
+    mille (`"45"` is `0.045`).
 
     """
 
@@ -71,18 +73,7 @@ if Code.ensure_loaded?(Ecto.Changeset) do
     def validate_number(%Changeset{} = changeset, field, options \\ []) do
       value = Changeset.get_field(changeset, field)
 
-      case Validator.validate_number(value, options) do
-        :ok ->
-          changeset
-
-        {:error, %Localize.Inputs.ValidationError{errors: errors}} ->
-          add_errors(changeset, field, errors)
-
-        {:error, %Localize.InvalidValueError{}} ->
-          add_errors(changeset, field,
-            options: "has validation options that are not a keyword list"
-          )
-      end
+      add_result(changeset, field, Validator.validate_number(value, options))
     end
 
     @doc """
@@ -132,19 +123,68 @@ if Code.ensure_loaded?(Ecto.Changeset) do
     @spec validate_percent(Ecto.Changeset.t(), atom(), Keyword.t()) :: Ecto.Changeset.t()
     def validate_percent(%Changeset{} = changeset, field, options \\ []) do
       value = Changeset.get_field(changeset, field)
+      add_result(changeset, field, Validator.validate_percent(value, options))
+    end
 
-      case Validator.validate_percent(value, options) do
-        :ok ->
-          changeset
+    @doc """
+    Validates a per mille field, held as a fraction (`0.045`), with
+    the rules from
+    `Localize.Inputs.Number.Validator.validate_permille/2`.
 
-        {:error, %Localize.Inputs.ValidationError{errors: errors}} ->
-          add_errors(changeset, field, errors)
+    The options are per mille figures, as
+    `Localize.Inputs.Number.Components.permille_input/1` takes
+    them: `max: 1000` is 1000‰.
 
-        {:error, %Localize.InvalidValueError{}} ->
-          add_errors(changeset, field,
-            options: "has validation options that are not a keyword list"
-          )
-      end
+    ### Arguments
+
+    * `changeset` is an `t:Ecto.Changeset.t/0`.
+
+    * `field` is the field name as an atom.
+
+    * `options` is a keyword list of options forwarded to
+      `Localize.Inputs.Number.Validator.validate_permille/2`.
+
+    ### Options
+
+    * `:required` — when `true`, `nil` is rejected.
+
+    * `:min` — minimum allowed per mille figure.
+
+    * `:max` — maximum allowed per mille figure.
+
+    * `:decimals` — maximum number of fractional digits of the per
+      mille figure. Trailing zeros are not counted.
+
+    ### Returns
+
+    * The changeset, with one error added per failing check, or
+      with one `:options` error when `options` is not a keyword
+      list, so that a mistyped call never passes a value unchecked.
+
+    ### Example
+
+        iex> changeset = Ecto.Changeset.cast({%{}, %{rate: :decimal}}, %{"rate" => "0.045"}, [:rate])
+        iex> changeset = Localize.Inputs.Number.Changeset.validate_permille(changeset, :rate, max: 40)
+        iex> changeset.errors
+        [rate: {"must be at most 40", [validation: :max]}]
+
+    """
+    @spec validate_permille(Ecto.Changeset.t(), atom(), Keyword.t()) :: Ecto.Changeset.t()
+    def validate_permille(%Changeset{} = changeset, field, options \\ []) do
+      value = Changeset.get_field(changeset, field)
+      add_result(changeset, field, Validator.validate_permille(value, options))
+    end
+
+    defp add_result(changeset, _field, :ok) do
+      changeset
+    end
+
+    defp add_result(changeset, field, {:error, %Localize.Inputs.ValidationError{errors: errors}}) do
+      add_errors(changeset, field, errors)
+    end
+
+    defp add_result(changeset, field, {:error, %Localize.InvalidValueError{}}) do
+      add_errors(changeset, field, options: "has validation options that are not a keyword list")
     end
 
     defp add_errors(changeset, field, errors) do

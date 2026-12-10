@@ -8,6 +8,8 @@ Locale-aware number and unit-of-measure form inputs for Phoenix LiveView, built 
 
 * **`<.percent_input>`** — the user types `45` and the field shows the locale's percent sign beside it, where its CLDR pattern puts it (`45%`, `45 %`, `%45`, `۴۵٪`); the value is the exact fraction, `0.45`.
 
+* **`<.permille_input>`** — the same for a per mille: `45` shows as `45‰`, `45 ‰`, `‰45` or `۴۵؉`, and the value is `0.045`.
+
 * **`<.unit_input>` and `<.unit_picker>`** — a number paired with a searchable unit-of-measure picker (length, mass, volume, …), with the locale's preferred units (metric, US or UK, following `-u-ms` and `-u-rg`) first and CLDR-localized unit names.
 
 * **Locale digits** — in a locale with digits of its own (`fa`, `ar-EG`, `bn`, `mr`, …) the field shows and accepts those digits, and Latin, Arabic-Indic and Extended Arabic-Indic digits as typed.
@@ -27,7 +29,7 @@ Locale-aware number and unit-of-measure form inputs for Phoenix LiveView, built 
 ```elixir
 def deps do
   [
-    {:localize_number_inputs, "~> 0.4"},
+    {:localize_number_inputs, "~> 0.5"},
 
     # The HEEx components need all three:
     {:phoenix_html, "~> 4.0"},
@@ -51,6 +53,7 @@ Import the components in your view module with `import Localize.Inputs.Number.Co
 <.number_input form={@form} field={:rating} min={0} max={5} decimals={1} />
 
 <.percent_input form={@form} field={:discount} min={0} max={100} />
+<.permille_input form={@form} field={:gradient} min={0} max={1000} />
 
 <.unit_input form={@form} field={:height} category="length" />
 
@@ -85,6 +88,17 @@ iex> error.errors
 [max: "must be at most 100"]
 ```
 
+A per mille input works the same way, with `Localize.Inputs.Number.Parser.parse_permille/2` dividing by 1000 and the bounds in per mille figures:
+
+```elixir
+iex> Localize.Inputs.Number.Parser.parse_permille("45", locale: :en)
+{:ok, Decimal.new("0.045")}
+
+iex> {:error, error} = Localize.Inputs.Number.Validator.validate_permille(Decimal.new("0.045"), max: 40)
+iex> error.errors
+[max: "must be at most 40"]
+```
+
 A unit input submits `%{"amount" => "1.5", "unit" => "meter"}`, which `Localize.Inputs.Number.Validator.validate_unit/2` checks against its category.
 
 ## CSS
@@ -117,7 +131,7 @@ Without AutoNumeric the input still works: the server-side parser reads what the
 
 ### Formatter options
 
-The hook configures AutoNumeric from the locale and the component's attributes. To change how the field behaves while the user types, pass `:formatter_options` to `<.number_input>`, `<.percent_input>` or `<.unit_input>`, a map or keyword list of AutoNumeric options in snake_case:
+The hook configures AutoNumeric from the locale and the component's attributes. To change how the field behaves while the user types, pass `:formatter_options` to `<.number_input>`, `<.percent_input>`, `<.permille_input>` or `<.unit_input>`, a map or keyword list of AutoNumeric options in snake_case:
 
 ```heex
 <.number_input
@@ -144,6 +158,8 @@ AutoNumeric writes warnings about its settings to the browser console, one each 
 
 * **Percent input** — [`percent_input/1`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Components.html#percent_input/1), [`Parser.parse_percent/2`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Parser.html#parse_percent/2) and [`Changeset.validate_percent/3`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Changeset.html#validate_percent/3).
 
+* **Per mille input** — [`permille_input/1`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Components.html#permille_input/1), [`Parser.parse_permille/2`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Parser.html#parse_permille/2) and [`Changeset.validate_permille/3`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.Changeset.html#validate_permille/3).
+
 * **Formatter options** — [`Localize.Inputs.Number.FormatterOptions`](https://hexdocs.pm/localize_number_inputs/Localize.Inputs.Number.FormatterOptions.html) lists the AutoNumeric options a caller may set.
 
 * **Changelog** — [CHANGELOG](https://hexdocs.pm/localize_number_inputs/changelog.html).
@@ -152,4 +168,4 @@ The full documentation is on [HexDocs](https://hexdocs.pm/localize_number_inputs
 
 ## License
 
-Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_number_inputs/blob/v0.4.0/LICENSE.md).
+Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_number_inputs/blob/v0.5.0/LICENSE.md).

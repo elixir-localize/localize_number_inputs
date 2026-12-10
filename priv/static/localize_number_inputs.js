@@ -3,7 +3,7 @@
 // Exports two hooks:
 //
 //   NumberInput — locale-aware live formatting for plain numbers,
-//                 and for the figure of a percent input
+//                 and for the figure of a percent or per mille input
 //   UnitPicker  — the searchable unit-of-measure picker
 //
 // AutoNumeric (https://autonumeric.org/) is a *peer* dependency.
@@ -51,6 +51,7 @@ function readData(el) {
     integer: d.integer === "true",
     decimals: num(d.decimals),
     percent: d.percent || null,
+    permille: d.permille || null,
     formatterOptions: readFormatterOptions(d.formatterOptions),
   };
 }
@@ -416,14 +417,26 @@ function insertPaste(input, text) {
 // Arabic (U+066A), small (U+FE6A) and fullwidth (U+FF05).
 const PERCENT_SIGNS = /[%\u066a\ufe6a\uff05]/g;
 
-// Pasted text without its percent sign: the locale's own sign
-// (`data-percent`, bidi marks and all) and the common ones. Text
-// with no sign comes back as it is.
-function withoutPercentSign(text, sign) {
+// The per mille signs: U+2030 and Arabic (U+0609), the only two CLDR
+// uses.
+const PERMILLE_SIGNS = /[\u2030\u0609]/g;
+
+// Pasted text without its percent or per mille sign: the locale's own
+// sign (`data-percent` or `data-permille`, bidi marks and all) and the
+// common ones. Text with no sign comes back as it is.
+function withoutSign(text, sign, common) {
   const own = (sign || "").replace(DIRECTION_MARKS, "");
   const bare = text.replace(DIRECTION_MARKS, "");
-  const cleaned = (own ? bare.split(own).join("") : bare).replace(PERCENT_SIGNS, "");
+  const cleaned = (own ? bare.split(own).join("") : bare).replace(common, "");
   return cleaned === bare ? text : cleaned.trim();
+}
+
+// The figure of a paste: a percent or per mille field holds the
+// figure and shows its sign beside it.
+function pastedFigure(data, text) {
+  if (data.percent) return withoutSign(text, data.percent, PERCENT_SIGNS);
+  if (data.permille) return withoutSign(text, data.permille, PERMILLE_SIGNS);
+  return text;
 }
 
 // AutoNumeric drops a minus sign it does not use or that follows the
@@ -507,8 +520,8 @@ function withDecimalAlternative(text, decimal, alternative) {
 }
 
 // Paste cleanup that must run before the field's formatter reads
-// the paste. A percent field holds the figure and shows the sign
-// beside it, so pasting "45%" or "%45" puts 45 in it. A field
+// the paste. A percent or per mille field holds the figure and shows
+// the sign beside it, so pasting "45%" or "%45" puts 45 in it. A field
 // AutoNumeric formats gets its minus signs as above. The capture
 // listener runs before AutoNumeric's own and hands cleaned text on:
 // to AutoNumeric as a new paste event, which it reads as it reads
@@ -558,11 +571,11 @@ function stopPaste(hook) {
 }
 
 // The text of a paste as the field reads it: `figure` without a
-// percent field's sign, and `cleaned` as AutoNumeric is given it,
+// percent or per mille field's sign, and `cleaned` as AutoNumeric is given it,
 // with every minus sign written as the field's AutoNumeric minus and
 // the decimal alternative as the decimal separator.
 function pasteTexts(hook, text) {
-  const figure = hook.data.percent ? withoutPercentSign(text, hook.data.percent) : text;
+  const figure = pastedFigure(hook.data, text);
   if (!hook.an) return { figure, cleaned: figure, settings: null };
   const settings = hook.an.getSettings();
   const cleaned = withDecimalAlternative(
@@ -582,7 +595,7 @@ function pasteTexts(hook, text) {
 // paste it reads. Cancel the insertion and hand the text to the
 // field as a paste; when that paste is stopped too, set the number
 // the text gives. A field without AutoNumeric reads the inserted
-// text as it is, and the server reads a percent sign in it.
+// text as it is, and the server reads a percent or per mille sign in it.
 function pasteMissed(hook, event) {
   if (!hook.an || event.inputType !== "insertFromPaste") return;
   const text = event.dataTransfer?.getData("text/plain") || event.data || "";

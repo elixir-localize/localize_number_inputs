@@ -2,7 +2,7 @@ defmodule Localize.NumberInputs.MixProject do
   use Mix.Project
 
   # Also change the version in package.json
-  @version "0.4.0"
+  @version "0.5.0"
   @source_url "https://github.com/elixir-localize/localize_number_inputs"
 
   def project do
@@ -37,8 +37,9 @@ defmodule Localize.NumberInputs.MixProject do
 
   defp description do
     "Locale-aware number-like form input components for Phoenix LiveView. " <>
-      "`<.number_input>` (plain decimal/integer), `<.percent_input>` (a percent shown with " <>
-      "the locale's sign) and `<.unit_input>` (number + unit-of-measure picker). " <>
+      "`<.number_input>` (plain decimal/integer), `<.percent_input>` and `<.permille_input>` " <>
+      "(a percent or per mille shown with the locale's sign) and `<.unit_input>` " <>
+      "(number + unit-of-measure picker). " <>
       "Built on Localize CLDR data; AutoNumeric-backed live formatting."
   end
 

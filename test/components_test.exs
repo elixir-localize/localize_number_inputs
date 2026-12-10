@@ -346,6 +346,139 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     end
   end
 
+  describe "permille_input/1" do
+    test "puts the locale's per mille sign where its percent pattern puts the percent sign" do
+      cases = [
+        {"en", "suffix", "‰"},
+        {"de", "suffix", " ‰"},
+        {"tr", "prefix", "‰"},
+        {"eu", "prefix", "‰ "},
+        {"fa", "suffix", "؉"},
+        {"ar-EG", "suffix", "؉"}
+      ]
+
+      for {locale, position, sign} <- cases do
+        html = permille_input_html(Decimal.new("0.045"), locale)
+        wrapper = tag_with_class(html, "div", "permille-input-wrapper")
+        context = "locale=#{locale}"
+
+        assert wrapper =~ ~s(data-permille-position="#{position}"), context
+        refute wrapper =~ "data-percent", context
+        assert permille_sign(html) == sign, context
+      end
+    end
+
+    test "places the sign before the input or after it" do
+      assert permille_input_html(Decimal.new("0.045"), "tr") =~ ~r/permille-input-sign.*<input/su
+      assert permille_input_html(Decimal.new("0.045"), "en") =~ ~r/<input.*permille-input-sign/su
+    end
+
+    test "shows a fraction as its per mille figure, exactly" do
+      cases = [
+        {Decimal.new("0.045"), "en", "45", "45"},
+        {Decimal.new("0.04512"), "de", "45,12", "45.12"},
+        {Decimal.new("-0.005"), "en", "-5", "-5"},
+        {Decimal.new("1.25"), "en", "1,250", "1250"},
+        {0.029, "en", "29", "29"},
+        {1, "en", "1,000", "1000"},
+        {0, "en", "0", "0"},
+        {-0.0, "en", "0", "0"}
+      ]
+
+      for {value, locale, formatted, plain} <- cases do
+        input = permille_input_tag(value, locale)
+        context = "value=#{inspect(value)} locale=#{locale}"
+
+        assert input =~ ~s(value="#{formatted}"), context
+        assert input =~ ~s(data-amount="#{plain}"), context
+      end
+    end
+
+    test "shows typed text as the figure it reads as, and other text as typed" do
+      for {text, locale, formatted} <- [
+            {"45", "en", "45"},
+            {"45 ‰", "en", "45"},
+            {"‰45", "tr", "45"},
+            {"12,5", "de", "12,5"},
+            {"45%", "en", "45%"},
+            {"forty", "en", "forty"}
+          ] do
+        assert permille_input_tag(text, locale) =~ ~s(value="#{formatted}"),
+               "text=#{inspect(text)} locale=#{locale}"
+      end
+    end
+
+    test "renders blank for a blank value and for a value that is not a number" do
+      for value <- [nil, "", Decimal.new("NaN"), Decimal.new("Infinity"), %{}, :bogus, [1]] do
+        input = permille_input_tag(value, "en")
+
+        assert input =~ ~s(value=""), inspect(value)
+        refute input =~ "data-amount", inspect(value)
+      end
+    end
+
+    test "an invalid locale renders as en" do
+      for locale <- ["xx-unknown", :garbage, ""] do
+        html = permille_input_html(Decimal.new("0.045"), locale)
+
+        assert tag_with_class(html, "div", "permille-input-wrapper") =~ ~s(data-locale="en")
+        assert permille_sign(html) == "‰", inspect(locale)
+      end
+    end
+
+    test "renders text the parser reads back as the same value" do
+      for locale <- [
+            "en",
+            "de",
+            "fr",
+            "tr",
+            "eu",
+            "fa",
+            "ar-EG",
+            "ar",
+            "hi",
+            "bn",
+            "en-u-nu-roman"
+          ],
+          value <- ["0.04512", "-0.045", "0", "1.25", "0.007", "1234.5678", "-123456.7"] do
+        decimal = Decimal.new(value)
+        [_, text] = Regex.run(~r/ value="([^"]*)"/u, permille_input_tag(decimal, locale))
+        context = "locale=#{locale} value=#{value} text=#{inspect(text)}"
+
+        assert {:ok, parsed} =
+                 Localize.Inputs.Number.Parser.parse_permille(text, locale: locale),
+               context
+
+        assert Decimal.equal?(parsed, decimal), context
+      end
+    end
+
+    test "carries the bounds, decimals and sign for the hook" do
+      wrapper =
+        Decimal.new("0.045")
+        |> permille_input_html("en", %{min: 0, max: 1000, decimals: 1})
+        |> tag_with_class("div", "permille-input-wrapper")
+
+      assert wrapper =~ ~s(data-min="0")
+      assert wrapper =~ ~s(data-max="1000")
+      assert wrapper =~ ~s(data-decimals="1")
+      assert wrapper =~ ~s(data-permille="‰")
+      assert wrapper =~ ~s(phx-hook="NumberInput")
+    end
+
+    test "takes the value from a name and value, with no form" do
+      assigns = %{}
+
+      html =
+        to_html(~H"""
+        <Components.permille_input name="gradient" value={Decimal.new("0.045")} locale="de" />
+        """)
+
+      assert html =~ ~s(name="gradient")
+      assert html =~ ~s(value="45")
+    end
+  end
+
   describe "bounds and decimals attributes" do
     # A number of more than 6144 digits in plain form raised in
     # `Decimal.to_string/2`, and a float bound rendered as `1.0e20`.
@@ -500,6 +633,26 @@ defmodule Localize.Inputs.Number.ComponentsTest do
 
   defp percent_sign(html) do
     [_, sign] = Regex.run(~r/<span class="percent-input-sign">(.*?)<\/span>/su, html)
+    sign
+  end
+
+  defp permille_input_tag(value, locale) do
+    value
+    |> permille_input_html(locale)
+    |> tag_with_class("input", "permille-input-field")
+  end
+
+  defp permille_input_html(value, locale, attrs \\ %{}) do
+    form = Phoenix.HTML.FormData.to_form(%{"rate" => value}, as: :demo)
+    assigns = %{form: form, locale: locale, attrs: attrs}
+
+    to_html(~H"""
+    <Components.permille_input form={@form} field={:rate} locale={@locale} {@attrs} />
+    """)
+  end
+
+  defp permille_sign(html) do
+    [_, sign] = Regex.run(~r/<span class="permille-input-sign">(.*?)<\/span>/su, html)
     sign
   end
 
