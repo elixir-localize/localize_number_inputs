@@ -170,4 +170,4 @@ The full documentation is on [HexDocs](https://hexdocs.pm/localize_number_inputs
 
 ## License
 
-Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_number_inputs/blob/v0.5.0/LICENSE.md).
+Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_number_inputs/blob/v0.5.1/LICENSE.md).

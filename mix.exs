@@ -2,7 +2,7 @@ defmodule Localize.NumberInputs.MixProject do
   use Mix.Project
 
   # Also change the version in package.json
-  @version "0.5.0"
+  @version "0.5.1"
   @source_url "https://github.com/elixir-localize/localize_number_inputs"
 
   def project do
