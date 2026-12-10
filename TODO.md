@@ -6,13 +6,13 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the second independent review of 2026-12-10, against Localize main 25e28186; all block 0.4.0.
 
-* [ ] **Rendered values the parser refuses** — `Parser.representable?/1` allows 6144 digits but Localize's parser refuses an exponent past ±100 and more than 1024 bytes: `Decimal.new("1E-101")`, 5.0e-324, an 800-digit integer, and a 309-digit float in 4-byte-digit locales render and then fail to parse.
-
 * [ ] **`validate_unit` accepts units no picker offers** — anything Localize reads in the category passes: `meter-and-foot`, `1e6-meter`, `100-meter`, `pow2-meter`.
 
 * [ ] **Negative percent with a leading sign** — tr, ku, eu show `%-45` (`% −45`) where CLDR writes `-%45` (`−% 45`): the sign is outside the field and the minus inside. Parses back correctly; decide the display.
 
 ## Blocked
+
+* [ ] **Rendered values the parser refuses** — `Parser.representable?/1` allows 6144 digits but Localize's parser refuses an exponent past ±100 and more than 1024 bytes: `Decimal.new("1E-101")`, 5.0e-324, an 800-digit integer, and a 309-digit float in 4-byte-digit locales render and then fail to parse. Kip 2026-12-10: fix Localize first (exponent limit only on a written exponent; public `max_number_bytes/0`), then render blank past the byte cap. Blocked on Localize.
 
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). On 1.13.0 the parsers also refuse a number of more than 34 significant digits ("a parseable number string"); 1.13.1 reads them. Also remove the `upstream = [{"luminous-flux", "lumen"}]` exclusion in the picker sweep test (1.13.1 files lumen under "luminous-flux"; the sweep passes without it on Localize main 25e28186). If 1.13.1 also fixes `grouping: :sizes` reading "0.125" as 125 in `de` and its {3,3} fallback for non-own systems (hi-u-nu-arab), add regression tests for both; otherwise they stay open against Localize. Blocked on Localize 1.13.1 reaching hex (1.13.0 is the latest, checked 2026-12-10).
 
