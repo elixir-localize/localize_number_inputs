@@ -510,6 +510,19 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     """)
   end
 
+  test "unit_picker/1 shows a selected unit left out of the list by the label of its equal" do
+    assigns = %{}
+
+    html =
+      to_html(~H"""
+      <Components.unit_picker name="unit" current="day-person" category="duration" locale="en" />
+      """)
+
+    assert html =~ ~s(value="day-person")
+    assert html =~ ~r/>\s*days\s*</
+    refute html =~ ~r/>\s*day-person\s*</
+  end
+
   defp unit_picker_html(locale) do
     assigns = %{locale: locale}
 

@@ -655,7 +655,7 @@ defmodule Localize.NumberInputsTest do
   end
 
   describe "Unit.unit_for_locale/2" do
-    test "lists every unit in the category, prefixed or not, whatever :include_prefixed says" do
+    test "lists the units of the category, prefixed or not, whatever :include_prefixed says" do
       for include <- [false, true, nil],
           {category, unit} <- [
             {"mass", "kilogram"},
@@ -670,8 +670,85 @@ defmodule Localize.NumberInputsTest do
 
         names = Enum.map(info.all_units, &elem(&1, 0))
         assert unit in names, "#{category} #{unit} include_prefixed=#{inspect(include)}"
-        assert Enum.sort(names) == Localize.Inputs.Number.Unit.all_unit_names(category)
+
+        # Every unit of the category but those left out as the same
+        # quantity as another (`year-person` is `year`).
+        assert Enum.sort(names) ==
+                 Enum.reject(
+                   Localize.Inputs.Number.Unit.all_unit_names(category),
+                   &String.ends_with?(&1, "-person")
+                 )
       end
+    end
+
+    test "no two units in a picker have the same label" do
+      for {locale, category} <- [
+            {:en, "duration"},
+            {:ja, "energy"},
+            {:fr, "energy"},
+            {:de, "energy"},
+            {:"pt-BR", "energy"},
+            {:ar, "graphics"},
+            {:en, "graphics"},
+            {:ru, "year-duration"}
+          ] do
+        assert {:ok, info} =
+                 Localize.Inputs.Number.Unit.unit_for_locale(locale, category: category)
+
+        for list <- [info.all_units, info.preferred_units, info.all_units ++ info.preferred_units] do
+          labels =
+            list
+            |> Enum.uniq()
+            |> Enum.map(&elem(&1, 1))
+
+          assert labels == Enum.uniq(labels), "#{locale} #{category}: #{inspect(list)}"
+        end
+      end
+    end
+
+    test "a unit that is the same quantity as a listed unit is left out" do
+      {:ok, info} = Localize.Inputs.Number.Unit.unit_for_locale(:en, category: "duration")
+      units = Enum.map(info.all_units, &elem(&1, 0))
+      assert "day" in units
+      refute "day-person" in units
+
+      # `calorie` and `foodcalorie` are both カロリー in `ja`, 1000
+      # times apart. Where the category also lists `kilocalorie`
+      # (Localize 1.13.1), `foodcalorie` is left out as the same
+      # quantity; otherwise the two are told apart.
+      {:ok, info} = Localize.Inputs.Number.Unit.unit_for_locale(:ja, category: "energy")
+      labels = Map.new(info.all_units)
+      assert Map.has_key?(labels, "calorie")
+
+      if Map.has_key?(labels, "kilocalorie") do
+        refute Map.has_key?(labels, "foodcalorie")
+      else
+        assert labels["calorie"] != labels["foodcalorie"]
+      end
+    end
+
+    test "a selected unit left out of the lists shows the label of its equal" do
+      {:ok, info} =
+        Localize.Inputs.Number.Unit.unit_for_locale(:en,
+          category: "year-duration",
+          unit: "year-person"
+        )
+
+      assert {"year", info.unit_display_name} in info.all_units
+
+      assert {:ok, %{unit_display_name: "days"}} =
+               Localize.Inputs.Number.Unit.unit_for_locale(:en,
+                 category: "duration",
+                 unit: "day-person"
+               )
+    end
+
+    test "a unit left out of the lists is still a valid unit of its category" do
+      assert :ok =
+               Localize.Inputs.Number.Validator.validate_unit(
+                 %{"amount" => "1", "unit" => "day-person"},
+                 category: "duration"
+               )
     end
 
     test "the measurement system follows the locale's territory" do

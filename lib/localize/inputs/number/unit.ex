@@ -61,6 +61,13 @@ defmodule Localize.Inputs.Number.Unit do
     known unit in the category, sorted by display name (by code
     point, not by the locale's collation).
 
+  No two units in either list have the same display name. Where
+  CLDR names two units of a category alike in a locale, one is
+  left out when it is the same quantity as another unit
+  (`day-person` is `day`, `foodcalorie` is `kilocalorie`), and
+  otherwise the short name, or the unit identifier, is added in
+  parentheses.
+
   """
   @type t :: %__MODULE__{
           locale: atom(),
@@ -199,12 +206,21 @@ defmodule Localize.Inputs.Number.Unit do
     with {:ok, language_tag} <- Localize.validate_locale(locale || Localize.get_locale()),
          :ok <- validate_category(category),
          {:ok, system} <- Localize.Unit.measurement_system_from_locale(language_tag) do
-      preferred = preferred_unit_names(category, system)
-      all = all_unit_names(category)
+      preferred_pairs =
+        category
+        |> preferred_unit_names(system)
+        |> name_pairs(language_tag)
+
+      all_pairs =
+        category
+        |> all_unit_names()
+        |> name_pairs(language_tag)
+
+      plan = label_plan(Enum.uniq(all_pairs ++ preferred_pairs), language_tag)
 
       all_units =
-        all
-        |> name_pairs(language_tag)
+        all_pairs
+        |> apply_plan(plan)
         |> Enum.sort_by(&elem(&1, 1))
 
       {:ok,
@@ -214,8 +230,8 @@ defmodule Localize.Inputs.Number.Unit do
          category: category,
          measurement_system: system,
          unit: selected,
-         unit_display_name: selected_display_name(selected, language_tag),
-         preferred_units: name_pairs(preferred, language_tag),
+         unit_display_name: selected_label(selected, plan, language_tag),
+         preferred_units: apply_plan(preferred_pairs, plan),
          all_units: all_units
        )}
     end
@@ -335,16 +351,154 @@ defmodule Localize.Inputs.Number.Unit do
     end
   end
 
-  defp selected_display_name(unit, language_tag) when is_binary(unit) do
-    localized_name(unit, language_tag)
+  defp name_pairs(unit_names, language_tag) do
+    Enum.map(unit_names, fn name -> {name, localized_name(name, language_tag)} end)
   end
 
-  defp selected_display_name(_unit, _language_tag) do
+  # CLDR gives some units of a category the same name in a locale:
+  # `day` and `day-person` are "days" in every locale, and `calorie`
+  # and `foodcalorie`, 1000 times apart, are both "カロリー" in `ja`.
+  # A picker that lists both cannot be read. Of the units that share
+  # a name, those that are the same quantity are listed once (by the
+  # shortest identifier, so `day`); one that is the same quantity as
+  # a unit listed under another name is left out (`foodcalorie` in
+  # `ja`, which is `kilocalorie`); any still left are told apart by
+  # their short name, or else by their identifier. `dropped` maps a
+  # left-out unit to the unit it is the same as, whose label it shows
+  # when it is the selected unit; it is still a unit of the category.
+  defp label_plan(pairs, language_tag) do
+    pairs
+    |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
+    |> Enum.reduce(%{dropped: %{}, labels: %{}}, fn {name, units}, plan ->
+      plan_group(name, units, pairs, language_tag, plan)
+    end)
+  end
+
+  defp plan_group(_name, [_unit], _pairs, _language_tag, plan) do
+    plan
+  end
+
+  defp plan_group(name, units, pairs, language_tag, plan) do
+    others = for {unit, other_name} <- pairs, other_name != name, do: unit
+
+    {kept, dropped} =
+      units
+      |> Enum.sort_by(&{String.length(&1), &1})
+      |> Enum.reduce({[], plan.dropped}, &merge_same_quantity/2)
+
+    {kept, dropped} =
+      kept
+      |> Enum.reverse()
+      |> drop_offered_elsewhere(others, dropped)
+
+    plan = %{plan | dropped: dropped}
+
+    case kept do
+      [_, _ | _] -> relabel(kept, name, language_tag, plan)
+      _one -> plan
+    end
+  end
+
+  defp merge_same_quantity(unit, {kept, dropped}) do
+    case Enum.find(kept, &same_quantity?(&1, unit)) do
+      nil -> {[unit | kept], dropped}
+      same -> {kept, Map.put(dropped, unit, same)}
+    end
+  end
+
+  defp drop_offered_elsewhere(kept, others, dropped) do
+    Enum.reduce(kept, {kept, dropped}, fn unit, acc ->
+      drop_if_offered(unit, acc, others)
+    end)
+  end
+
+  defp drop_if_offered(unit, {[_, _ | _] = remaining, dropped} = acc, others) do
+    case Enum.find(others, &same_quantity?(&1, unit)) do
+      nil -> acc
+      same -> {List.delete(remaining, unit), Map.put(dropped, unit, same)}
+    end
+  end
+
+  defp drop_if_offered(_unit, acc, _others) do
+    acc
+  end
+
+  defp relabel(kept, name, language_tag, plan) do
+    short_names = Enum.map(kept, &short_name(&1, language_tag))
+
+    suffixes =
+      if length(Enum.uniq(short_names)) == length(kept) do
+        short_names
+      else
+        kept
+      end
+
+    labels =
+      kept
+      |> Enum.zip(suffixes)
+      |> Map.new(fn {unit, suffix} -> {unit, "#{name} (#{suffix})"} end)
+
+    %{plan | labels: Map.merge(plan.labels, labels)}
+  end
+
+  defp apply_plan(pairs, plan) do
+    for {unit, name} <- pairs, not Map.has_key?(plan.dropped, unit) do
+      {unit, Map.get(plan.labels, unit, name)}
+    end
+  end
+
+  # The label the selected unit shows: its own, or for a unit left
+  # out of the lists the label of the unit it is the same as.
+  defp selected_label(unit, plan, language_tag) when is_binary(unit) do
+    shown = Map.get(plan.dropped, unit, unit)
+    Map.get_lazy(plan.labels, shown, fn -> localized_name(shown, language_tag) end)
+  end
+
+  defp selected_label(_unit, _plan, _language_tag) do
     nil
   end
 
-  defp name_pairs(unit_names, language_tag) do
-    Enum.map(unit_names, fn name -> {name, localized_name(name, language_tag)} end)
+  defp same_quantity?(unit, other) do
+    case Localize.Unit.new(1, unit) do
+      {:ok, one} ->
+        one
+        |> Localize.Unit.convert(other)
+        |> converts_to_one?()
+
+      _error ->
+        false
+    end
+  end
+
+  defp converts_to_one?({:ok, %{value: value}}) do
+    one?(value)
+  end
+
+  defp converts_to_one?(_result) do
+    false
+  end
+
+  defp one?(value) when is_float(value) do
+    abs(value - 1.0) < 1.0e-12
+  end
+
+  defp one?(value) when is_integer(value) do
+    value == 1
+  end
+
+  defp one?(%Decimal{} = value) do
+    Decimal.eq?(value, 1)
+  end
+
+  defp one?(_value) do
+    false
+  end
+
+  defp short_name(unit, language_tag) do
+    case Localize.Unit.display_name(unit, locale: language_tag, style: :short) do
+      {:ok, name} when is_binary(name) and name != "" -> name
+      _error -> unit
+    end
   end
 
   # CLDR's display_name is a fully-formatted unit pattern that

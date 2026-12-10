@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the second independent review of 2026-12-10, against Localize main 25e28186; all block 0.4.0.
 
-* [ ] **Picker options with the same label** — `calorie`/`foodcalorie` (110 locales, 1000× apart), `foodcalorie`/`kilocalorie` (347), `dot`/`pixel` (279), `dot-per-inch`/`pixel-per-inch` (244), and `day`/`day-person` and the other `*-person` units (all 657) share one display name in a picker.
-
 * [ ] **Preferred unit missing from All units** — `foot-per-second` is in the US speed preferred list but not in `all_unit_names("speed")`; check every curated unit against the category list.
 
 * [ ] **Grouping ignores the number system** — `Symbols.number_for_locale/1` takes grouping from `Format.default_grouping_for/1`, which ignores `-u-nu-`: `te-u-nu-telu`/`-native` render in threes while `data-grouping` says 3,2. Read it from the system's standard pattern, as `Percent` does.
@@ -23,6 +21,8 @@ Found in the second independent review of 2026-12-10, against Localize main 25e2
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). On 1.13.0 the parsers also refuse a number of more than 34 significant digits ("a parseable number string"); 1.13.1 reads them. Also remove the `upstream = [{"luminous-flux", "lumen"}]` exclusion in the picker sweep test (1.13.1 files lumen under "luminous-flux"; the sweep passes without it on Localize main 25e28186). If 1.13.1 also fixes `grouping: :sizes` reading "0.125" as 125 in `de` and its {3,3} fallback for non-own systems (hi-u-nu-arab), add regression tests for both; otherwise they stay open against Localize. Blocked on Localize 1.13.1 reaching hex (1.13.0 is the latest, checked 2026-12-10).
 
 ## Done
+
+* [x] **Picker options with the same label** — units that are the same quantity are listed once, others told apart by short name or identifier; 28,251 pickers over 657 locales distinct. 2026-12-10.
 
 * [x] **Paste into part of a field rounds** — `fitPastedDecimals` counts the larger of the pasted text's fraction digits and those of the field text with the paste in place. 2026-12-10, v0.4.0.
 

@@ -1253,11 +1253,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
       # picker rather than raising `KeyError` on the render path.
       category = assigns[:category]
 
+      current = string_or_nil(assigns[:current])
+
       unit_data =
-        safe_unit_for_locale(language_tag, category: category)
+        safe_unit_for_locale(language_tag, category: category, unit: current)
 
       id = picker_id(assigns[:id])
-      current = string_or_nil(assigns[:current])
       {hidden_name, hidden_id} = unit_picker_hidden(assigns, id)
 
       assigns
@@ -1377,7 +1378,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
       case Enum.find(units, fn {name, _display} -> name == current end) do
         {_name, display} -> display
-        nil -> current
+        nil -> unit_data.unit_display_name || current
       end
     end
   end
