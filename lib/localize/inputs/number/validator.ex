@@ -35,7 +35,8 @@ defmodule Localize.Inputs.Number.Validator do
 
   * `:min` — minimum allowed value: an integer, a float, a
     `Decimal` or a period-decimal string. A bound that is none of
-    these, or a string `Decimal.parse/1` cannot read, is ignored.
+    these, or a string that is not a decimal of at most 6144 digits, is
+    ignored.
 
   * `:max` — maximum allowed value, read as `:min` is.
 
@@ -256,9 +257,9 @@ defmodule Localize.Inputs.Number.Validator do
   end
 
   defp percent_figure(value) when is_binary(value) do
-    case Decimal.parse(value) do
-      {decimal, ""} -> percent_figure(decimal)
-      _other -> value
+    case Parser.parse_decimal(value) do
+      {:ok, decimal} -> percent_figure(decimal)
+      :error -> value
     end
   end
 
@@ -400,19 +401,12 @@ defmodule Localize.Inputs.Number.Validator do
     if Parser.blank?(value) do
       {:ok, nil}
     else
-      decimal_value(value)
+      Parser.parse_decimal(value)
     end
   end
 
   defp number_value(_value) do
     :error
-  end
-
-  defp decimal_value(text) do
-    case Decimal.parse(text) do
-      {decimal, ""} -> {:ok, decimal}
-      _other -> :error
-    end
   end
 
   defp check_required(errors, nil, options) do
@@ -515,9 +509,9 @@ defmodule Localize.Inputs.Number.Validator do
   # bound: it is read as NaN, which every comparison passes, rather
   # than as zero, which rejected every positive value for `:max`.
   defp to_decimal(value) when is_binary(value) do
-    case Decimal.parse(value) do
-      {decimal, ""} -> decimal
-      _ -> @no_bound
+    case Parser.parse_decimal(value) do
+      {:ok, decimal} -> decimal
+      :error -> @no_bound
     end
   end
 

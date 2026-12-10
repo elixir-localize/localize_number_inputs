@@ -30,6 +30,8 @@
 
 * A value whose formatted text is longer than the parser reads (`Localize.Number.Parser.max_number_bytes/0`) renders blank, where an untouched field then failed as not a number.
 
+* The validators read a value or bound of more than 34 digits, which `Decimal.parse/1` refuses: a 40-digit number from `parse_number/2` failed as not a number, and a bound that long was ignored.
+
 * No two units in a picker share a label: a unit that is the same quantity as another (`day-person`, and `foodcalorie` beside `kilocalorie`) is left out, and others gain their short name, as `calorie` and `foodcalorie`, both カロリー in `ja`.
 
 * The validators ignore a `:min` or `:max` they cannot read, as documented; such a bound was compared as zero, so `max: "1O0"` rejected every positive number.

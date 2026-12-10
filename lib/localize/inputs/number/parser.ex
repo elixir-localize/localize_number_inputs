@@ -237,6 +237,20 @@ defmodule Localize.Inputs.Number.Parser do
   end
 
   @doc false
+  # Reads a whole string as a plain or scientific decimal ("12.5",
+  # "-1E+40"), as `to_canonical/1` writes one, up to `@max_digits`
+  # significant digits. `Decimal.parse/1` stops at 34 digits, so the
+  # validators called a 40-digit number this module returns "not a
+  # number" and ignored a bound that long.
+  @spec parse_decimal(binary()) :: {:ok, Decimal.t()} | :error
+  def parse_decimal(text) when is_binary(text) do
+    case Decimal.parse(text, max_digits: @max_digits) do
+      {decimal, ""} -> {:ok, decimal}
+      _other -> :error
+    end
+  end
+
+  @doc false
   # Whether a string is blank: only whitespace and direction marks.
   # A binary that is not valid UTF-8 is not blank, and is not given
   # to the regex, which raises on one.

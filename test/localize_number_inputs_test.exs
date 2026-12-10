@@ -318,6 +318,28 @@ defmodule Localize.NumberInputsTest do
   end
 
   describe "Validator.validate_number/2" do
+    test "reads a value or bound of more than 34 digits, as the parser returns one" do
+      alias Localize.Inputs.Number.{Parser, Validator}
+
+      # `Decimal.parse/1` stops at 34 digits.
+      big = "1" <> String.duplicate("0", 39)
+      parsed = Decimal.new(1, 1, 39)
+      canonical = Parser.to_canonical(parsed)
+      assert canonical == big
+
+      assert :ok = Validator.validate_number(canonical, max: big)
+      assert :ok = Validator.validate_number(parsed, min: big)
+
+      assert {:error, %{errors: [max: _]}} = Validator.validate_number(big <> "1", max: big)
+      assert {:error, %{errors: [min: _]}} = Validator.validate_number("-1E+40", min: big)
+
+      assert {:error, %{errors: [decimals: _]}} =
+               Validator.validate_percent("0." <> String.duplicate("1", 40), decimals: 2)
+
+      assert {:error, %{errors: [number: "is not a number"]}} =
+               Validator.validate_number(String.duplicate("7", 6145))
+    end
+
     test "ignores a bound it cannot read, rather than compare with zero" do
       validator = Localize.Inputs.Number.Validator
 
