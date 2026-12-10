@@ -457,8 +457,19 @@ function pastedDecimals(text, decimal) {
 // too many decimals. A paste wider than the field can be widened
 // to is left as text for the server. Returns whether AutoNumeric
 // still formats the field.
+//
+// A paste into part of the field counts the field's text with the
+// paste in place of the selection too: "39" pasted after "1.2" in a
+// two-decimal field became 1.24, and "45" after "1.23" was refused.
 function fitPastedDecimals(hook, text, settings) {
-  const needed = pastedDecimals(text, settings.decimalCharacter);
+  const input = hook.input;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  const result = input.value.slice(0, start) + text + input.value.slice(end);
+  const needed = Math.max(
+    pastedDecimals(text, settings.decimalCharacter),
+    pastedDecimals(result, settings.decimalCharacter),
+  );
   if (needed <= Number(settings.decimalPlaces)) return true;
   if (needed <= MAX_PASTED_DECIMALS) {
     const widened = {

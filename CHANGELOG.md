@@ -30,7 +30,7 @@
 
 * `unit_input/1` and `unit_picker/1` render an empty unit list when `:category` is missing, where they raised `KeyError`.
 
-* The hook no longer rounds a paste to the field's decimals (AutoNumeric showed `12.5` pasted into an integer field as 13) or reads it in a field with its own digits as `125`; it is kept for the server to report.
+* The hook no longer rounds a paste, or the number it makes with the field's text, to the field's decimals (AutoNumeric showed `12.5` pasted into an integer field as 13) or reads it in a field with its own digits as `125`; it is kept for the server to report.
 
 * The hook reads a full-width or small minus sign (`－`, `﹣`), a minus after the number, and in a field with its own digits a digit typed before the minus sign, as negative.
 
