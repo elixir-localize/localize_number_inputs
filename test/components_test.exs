@@ -198,6 +198,27 @@ defmodule Localize.Inputs.Number.ComponentsTest do
       end
     end
 
+    test "unit_picker/1 labels are in its locale", %{locales: locales} do
+      for locale <- locales do
+        html = unit_picker_html(locale)
+        context = "locale=#{inspect(locale)}"
+
+        assert html =~ ~s(aria-label="Einheit auswählen"), context
+        assert html =~ ~s(placeholder="Einheitenname oder Code suchen…"), context
+        assert html =~ ~s(aria-label="Einheitenauswahl schließen"), context
+        assert html =~ "Keine Treffer", context
+        assert html =~ "Alle Einheiten", context
+      end
+    end
+
+    test "unit_picker/1 labels follow its locale, not the backend's process locale" do
+      Gettext.put_locale(Localize.Inputs.Gettext, "fr")
+
+      assert unit_picker_html("en") =~ ~s(aria-label="Choose unit")
+      assert unit_picker_html("ja") =~ ~s(aria-label="単位を選択")
+      assert unit_picker_html("xx-unknown") =~ ~s(aria-label="Choose unit")
+    end
+
     test "an invalid locale renders the value and its separators as en" do
       for locale <- ["xx-unknown", :garbage, ""] do
         html = number_input_html(Decimal.new("1234.5"), locale)

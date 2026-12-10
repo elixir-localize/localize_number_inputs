@@ -4,6 +4,8 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 ## Done
 
+* [x] **Unit picker labels in its locale** — looked up with `Localize.Inputs.Locale.with_gettext_locale/2`. 2026-12-10, for v0.5.0.
+
 * [x] **`<.permille_input>`** — `permille_input/1`, `Parser.parse_permille/2`, `Validator.validate_permille/2`, `Changeset.validate_permille/3` and `Percent.permille_for_locale/1`; the hook strips `‰` and `؉` from pastes. 657 locales render and parse back. 2026-12-10, for v0.5.0.
 
 * [x] **Require Localize 1.14** — `~> 1.14`, relocked at 1.14.0; regression tests for native/finance/traditio rendering, "0.125", a non-own system's grouping and 40-digit parsing; lumen exclusion and the parser's NaN/infinity workaround removed. 2026-12-10.

@@ -968,7 +968,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
     * `:locale` — display locale, as a string, an atom or a
       `t:Localize.LanguageTag.t/0`. Defaults to
       `Localize.get_locale/0`. It is validated once per render;
-      an invalid locale renders with `:en`.
+      an invalid locale renders with `:en`. The unit picker's
+      labels are translated into it, and are English for a
+      locale the catalog has no translations for.
 
     * `:integer`, `:min`, `:max`, `:decimals`, `:align`,
       `:placeholder`, `:js`, `:formatter_options`, `:class`,
@@ -1106,7 +1108,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
     * `:locale` — display locale, as a string, an atom or a
       `t:Localize.LanguageTag.t/0`. Defaults to
       `Localize.get_locale/0`. It is validated once per render;
-      an invalid locale renders with `:en`.
+      an invalid locale renders with `:en`. The unit picker's
+      labels are translated into it, and are English for a
+      locale the catalog has no translations for.
 
     * `:form` + `:field` — when given, the hidden value input
       is named `Phoenix.HTML.Form.input_name(form, field)`.
@@ -1198,7 +1202,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           class={["unit-picker-overlay", @overlay_class]}
           data-unit-picker-overlay
           role="dialog"
-          aria-label={~t"Choose unit"}
+          aria-label={@labels.choose_unit}
           hidden
         >
           <div class="unit-picker-search-row">
@@ -1206,14 +1210,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
               type="search"
               class="unit-picker-search"
               data-unit-picker-search
-              placeholder={~t"Search unit name or code…"}
-              aria-label={~t"Filter units"}
+              placeholder={@labels.search_placeholder}
+              aria-label={@labels.filter_units}
             />
             <button
               type="button"
               class="unit-picker-close"
               data-unit-picker-close
-              aria-label={~t"Close unit picker"}
+              aria-label={@labels.close_unit_picker}
             >×</button>
           </div>
           <ul class="unit-picker-list" role="listbox" data-unit-picker-list>
@@ -1236,7 +1240,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
                 <% end %>
               <% end %>
             <% end %>
-            <li class="unit-picker-empty" data-unit-picker-empty hidden>{~t"No matches"}</li>
+            <li class="unit-picker-empty" data-unit-picker-empty hidden>{@labels.no_matches}</li>
           </ul>
         </div>
       </div>
@@ -1437,11 +1441,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
       id = picker_id(assigns[:id])
       {hidden_name, hidden_id} = unit_picker_hidden(assigns, id)
+      labels = unit_picker_labels(language_tag)
 
       assigns
       |> assign(:unit_data, unit_data)
       |> assign(:category, category)
-      |> assign(:sections, unit_picker_sections(unit_data))
+      |> assign(:labels, labels)
+      |> assign(:sections, unit_picker_sections(unit_data, labels))
       |> assign(:id, id)
       |> assign(:hidden_name, hidden_name)
       |> assign(:hidden_id, hidden_id)
@@ -1453,7 +1459,24 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:row_class, class_value(assigns[:row_class]))
     end
 
-    defp unit_picker_sections(unit_data) do
+    # The labels are looked up here, in the picker's locale, rather
+    # than in the template, whose expressions are evaluated later,
+    # outside `with_gettext_locale/2`.
+    defp unit_picker_labels(language_tag) do
+      Localize.Inputs.Locale.with_gettext_locale(language_tag, fn ->
+        %{
+          choose_unit: ~t"Choose unit",
+          search_placeholder: ~t"Search unit name or code…",
+          filter_units: ~t"Filter units",
+          close_unit_picker: ~t"Close unit picker",
+          no_matches: ~t"No matches",
+          preferred: ~t"Preferred",
+          all_units: ~t"All units"
+        }
+      end)
+    end
+
+    defp unit_picker_sections(unit_data, labels) do
       preferred_rows =
         Enum.map(unit_data.preferred_units, fn {name, display} ->
           %{code: name, name: display}
@@ -1467,8 +1490,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
         |> Enum.map(fn {name, display} -> %{code: name, name: display} end)
 
       [
-        {~t"Preferred", preferred_rows},
-        {~t"All units", all_rows}
+        {labels.preferred, preferred_rows},
+        {labels.all_units, all_rows}
       ]
     end
 

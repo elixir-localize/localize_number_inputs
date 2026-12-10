@@ -1,12 +1,20 @@
 # Changelog
 
-## [v0.5.0] — Unreleased
+## [v0.5.0] — 2026-12-10
 
 ### Added
 
 * `permille_input/1` — the user types the figure and the field shows the locale's per mille sign (`45‰`, `45 ‰`, `‰45`, `۴۵؉`) where its percent pattern puts the sign. `Parser.parse_permille/2` reads `"45"` back as `Decimal.new("0.045")`, exactly.
 
 * `Validator.validate_permille/2` and `Changeset.validate_permille/3` check a per mille with bounds and decimals in per mille figures (`max: 1000`), and `Percent.permille_for_locale/1` gives a locale's per mille sign and its placement.
+
+### Changed
+
+* Requires `localize_inputs_core ~> 0.3 and >= 0.3.1`.
+
+### Fixed
+
+* The unit picker's labels and section headings are translated into its `:locale`; they were English unless the host set `Localize.Inputs.Gettext`'s Gettext locale.
 
 ## [v0.4.0] — 2026-12-10
 
