@@ -304,6 +304,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
     hook. The figure formats as `number_input/1` does, through the
     same `NumberInput` hook.
 
+    The sign is a fixed label beside the field, as a unit or a
+    currency prefix is, and the field holds the signed figure. So
+    where the sign comes first, a negative value shows the minus
+    after it: `%-45` in `tr` and `% −45` in `eu`, where CLDR writes
+    `-%45` and `−% 45`. Both read back with `parse_percent/2`.
+
     The value is a fraction: a value of `0.45` shows as `45`. The
     form submits the figure as the user saw it, `"45"` or
     `"45,5"`; read it back as a fraction with

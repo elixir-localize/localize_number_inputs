@@ -2,17 +2,13 @@
 
 Work on the locale-aware number and unit inputs. Items 32 and 33 come from the Mishka CMS review in `~/Development/localize/mishka-gaps.md`.
 
-## Open
-
-Found in the second independent review of 2026-12-10, against Localize main 25e28186; all block 0.4.0.
-
-* [ ] **Negative percent with a leading sign** — tr, ku, eu show `%-45` (`% −45`) where CLDR writes `-%45` (`−% 45`): the sign is outside the field and the minus inside. Parses back correctly; decide the display.
-
 ## Blocked
 
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). On 1.13.0 the parsers also refuse a number of more than 34 significant digits ("a parseable number string"); 1.13.1 reads them. Also remove the `upstream = [{"luminous-flux", "lumen"}]` exclusion in the picker sweep test (1.13.1 files lumen under "luminous-flux"; the sweep passes without it on Localize main 25e28186).The adversarial "a value that fits renders and parses back" test (700 digits) also needs it. If 1.13.1 also fixes `grouping: :sizes` reading "0.125" as 125 in `de` and its {3,3} fallback for non-own systems (hi-u-nu-arab), add regression tests for both; otherwise they stay open against Localize. Blocked on Localize 1.13.1 reaching hex (1.13.0 is the latest, checked 2026-12-10).
 
 ## Done
+
+* [x] **Negative percent with a leading sign** — Kip: the sign stays a fixed label beside the signed figure (`%-45` in `tr`); documented in `percent_input/1`. 2026-12-10.
 
 * [x] **Validator refuses numbers of more than 34 digits** — `Parser.parse_decimal/1` (`max_digits: 6144`) for values, bounds and percent figures; `FormatterOptions` was not affected (steps take no strings). 2026-12-10.
 
