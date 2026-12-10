@@ -102,20 +102,22 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * **A NaN, an infinity, or a number too wide to write out** —
       a `Decimal` NaN or infinity, and a value of more than 6144
-      digits (`Decimal.new("1e7000")`), render blank with no
+      digits (`Decimal.new("1e6144")`), render blank with no
       `data-amount`.
 
     * **An unknown or invalid `:formatter_options` entry** — it
       is left out of `data-formatter-options`, and a value that is
       not a map or a keyword list renders no attribute.
 
-    * **Malformed `:min` / `:max` / `:decimals` bounds** —
-      `Localize.Inputs.Number.Validator.validate_number/2`
-      uses `Decimal.parse/1` with a `Decimal.new(0)` fallback,
-      so a typo in a bound silently passes the bound check
-      rather than crashing the validation pipeline. Returns
-      `{:error, %ValidationError{}}` for real out-of-range
-      values.
+    * **Malformed `:min` / `:max` / `:decimals` bounds** — the
+      components render a bound they cannot write out with no
+      attribute, and
+      `Localize.Inputs.Number.Validator.validate_number/2` ignores a
+      bound it cannot read (`max: "1O0"`, `min: %{}`) and a
+      `:decimals` that is not an integer, rather than raise. A
+      readable bound still returns
+      `{:error, %Localize.Inputs.ValidationError{}}` for a value
+      outside it.
 
     """
 
@@ -807,9 +809,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
       `:placeholder`, `:js`, `:formatter_options`, `:class`,
       `:input_class` — as for `number_input/1`.
 
-    * `:include_prefixed` — when `true`, the All-units section
-      includes SI-prefixed variants (e.g. `decimeter`). The
-      default is `false` to keep the list manageable.
+    * `:include_prefixed` — deprecated, and has no effect: the
+      All-units section lists every unit in the category.
 
     * `:picker_class` — extra classes for the unit picker.
 
@@ -901,7 +902,6 @@ if Code.ensure_loaded?(Phoenix.Component) and
           current={@selected_unit}
           category={@category}
           locale={@language_tag}
-          include_prefixed={@include_prefixed}
           class={@picker_class}
           id={"#{@id}-picker"}
         />
@@ -952,8 +952,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:input_id` — explicit id for the hidden value input.
 
-    * `:include_prefixed` — when `true`, the All-units section
-      includes SI-prefixed variants.
+    * `:include_prefixed` — deprecated, and has no effect.
 
     * `:variant` — `:auto` (default), `:dropdown`, or `:sheet`.
 
@@ -1090,10 +1089,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
       category = assigns[:category]
 
       unit_data =
-        safe_unit_for_locale(language_tag,
-          category: category,
-          include_prefixed: assigns[:include_prefixed] == true
-        )
+        safe_unit_for_locale(language_tag, category: category)
 
       %{name: name_base, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
 
@@ -1258,10 +1254,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
       category = assigns[:category]
 
       unit_data =
-        safe_unit_for_locale(language_tag,
-          category: category,
-          include_prefixed: assigns[:include_prefixed] == true
-        )
+        safe_unit_for_locale(language_tag, category: category)
 
       id = picker_id(assigns[:id])
       current = string_or_nil(assigns[:current])

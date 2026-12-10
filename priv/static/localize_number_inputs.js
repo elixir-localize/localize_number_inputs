@@ -383,11 +383,6 @@ function stopOwnDigits(hook) {
   hook.onOwnDigitsKey = null;
 }
 
-function cssEscape(value) {
-  if (typeof window !== "undefined" && window.CSS && CSS.escape) return CSS.escape(value);
-  return value.replace(/[^a-zA-Z0-9_-]/g, "\\$&");
-}
-
 // Clean a paste into a field without AutoNumeric: dashes and
 // accounting parentheses become a minus sign, and the ends are
 // trimmed. Space characters are left alone, since the server's
@@ -950,11 +945,6 @@ function startField(hook) {
 // Sheet-variant breakpoint (matches the CSS rule's expectation).
 const UNIT_PICKER_SHEET_BREAKPOINT_PX = 600;
 
-function unitCssEscape(value) {
-  if (typeof window !== "undefined" && window.CSS && CSS.escape) return CSS.escape(value);
-  return value.replace(/[^a-zA-Z0-9_-]/g, "\\$&");
-}
-
 export const UnitPicker = {
   mounted() {
     this.trigger = this.el.querySelector("[data-unit-picker-trigger]");
@@ -1196,37 +1186,5 @@ export const UnitPicker = {
     }
   },
 };
-
-// ── DatePicker hook ─────────────────────────────────────────
-//
-// Renders a Gregorian month grid in an overlay anchored to a
-// trigger button. Day clicks set both the visible text input
-// (formatted via Intl.DateTimeFormat) and a hidden ISO input
-// (the wire format).
-//
-// Data attributes read from the wrapper:
-//   data-locale          BCP-47 locale (e.g. "en-GB")
-//   data-display-format  Intl.DateTimeFormat option key,
-//                        one of: short | medium | long | full
-//                        (default: medium)
-//   data-first-day       1..7 with 1=Monday, 7=Sunday
-//                        (default derived from locale).
-//   data-min             ISO date — earliest selectable day
-//   data-max             ISO date — latest selectable day
-//   data-variant         "auto" | "dropdown" | "sheet"
-//
-// Wire format on the hidden input is always ISO YYYY-MM-DD.
-
-const DATE_PICKER_SHEET_BREAKPOINT_PX = 600;
-
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 export default { NumberInput, UnitPicker, configure };

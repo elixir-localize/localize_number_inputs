@@ -10,6 +10,9 @@ defmodule Localize.Inputs.Number.Validator do
   alias Localize.Inputs.Number.Parser
   alias Localize.Inputs.ValidationError
 
+  # A bound the validator cannot read: NaN passes every comparison.
+  @no_bound Decimal.new("NaN")
+
   @doc """
   Validates a parsed number against bounds, precision, and
   required-ness.
@@ -29,10 +32,11 @@ defmodule Localize.Inputs.Number.Validator do
 
   * `:required` — when `true`, `nil` is rejected.
 
-  * `:min` — minimum allowed value (any numeric form the parser
-    accepts).
+  * `:min` — minimum allowed value: an integer, a float, a
+    `Decimal` or a period-decimal string. A bound that is none of
+    these, or a string `Decimal.parse/1` cannot read, is ignored.
 
-  * `:max` — maximum allowed value.
+  * `:max` — maximum allowed value, read as `:min` is.
 
   * `:decimals` — maximum number of fractional digits. Trailing
     zeros are not counted, so `"1.50"` has one.
@@ -492,7 +496,8 @@ defmodule Localize.Inputs.Number.Validator do
   end
 
   # NaN has no order, and `Decimal.compare/2` raises for it. A NaN
-  # value is reported by `check_number/3`; a NaN bound is no bound.
+  # value is reported by `check_number/3`; a NaN bound, and a bound
+  # `to_decimal/1` cannot read, is no bound.
   defp compare_decimals(a, b) do
     if Decimal.nan?(a) or Decimal.nan?(b) do
       :eq
@@ -509,15 +514,14 @@ defmodule Localize.Inputs.Number.Validator do
     Decimal.new(value)
   end
 
+  # A bound comes from the caller's code, but a typo such as
+  # `max: "1O0"`, or a string Decimal cannot read (`"1e7000"`), is no
+  # bound: it is read as NaN, which every comparison passes, rather
+  # than as zero, which rejected every positive value for `:max`.
   defp to_decimal(value) when is_binary(value) do
-    # `Decimal.new/1` raises on malformed input. Caller bounds
-    # (`:min`, `:max`) flow from app code so should be well-
-    # formed, but defend against typos: return `Decimal.new(0)`
-    # for unparseable strings so the comparison silently
-    # passes rather than crashing the validation pipeline.
     case Decimal.parse(value) do
       {decimal, ""} -> decimal
-      _ -> Decimal.new(0)
+      _ -> @no_bound
     end
   end
 
@@ -526,7 +530,7 @@ defmodule Localize.Inputs.Number.Validator do
   end
 
   defp to_decimal(_) do
-    Decimal.new(0)
+    @no_bound
   end
 
   # Render a bound for an error message. A bound that is not a

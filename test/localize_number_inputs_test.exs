@@ -318,6 +318,19 @@ defmodule Localize.NumberInputsTest do
   end
 
   describe "Validator.validate_number/2" do
+    test "ignores a bound it cannot read, rather than compare with zero" do
+      validator = Localize.Inputs.Number.Validator
+
+      for bound <- ["1O0", "garbage", "1e7000", "", %{}, :x, [1]] do
+        assert :ok = validator.validate_number(Decimal.new(5), max: bound), inspect(bound)
+        assert :ok = validator.validate_number(Decimal.new(-5), min: bound), inspect(bound)
+        assert :ok = validator.validate_percent(Decimal.new("0.05"), max: bound), inspect(bound)
+      end
+
+      assert {:error, %{errors: [max: "must be at most 1"]}} =
+               validator.validate_number(Decimal.new(5), max: "1", min: "garbage")
+    end
+
     test "rejects out of range" do
       assert {:error, %Localize.Inputs.ValidationError{errors: [{:max, _}]}} =
                Localize.Inputs.Number.Validator.validate_number(Decimal.new("100"), max: 50)
@@ -642,6 +655,25 @@ defmodule Localize.NumberInputsTest do
   end
 
   describe "Unit.unit_for_locale/2" do
+    test "lists every unit in the category, prefixed or not, whatever :include_prefixed says" do
+      for include <- [false, true, nil],
+          {category, unit} <- [
+            {"mass", "kilogram"},
+            {"mass", "gram"},
+            {"year-duration", "decade"}
+          ] do
+        assert {:ok, info} =
+                 Localize.Inputs.Number.Unit.unit_for_locale(:en,
+                   category: category,
+                   include_prefixed: include
+                 )
+
+        names = Enum.map(info.all_units, &elem(&1, 0))
+        assert unit in names, "#{category} #{unit} include_prefixed=#{inspect(include)}"
+        assert Enum.sort(names) == Localize.Inputs.Number.Unit.all_unit_names(category)
+      end
+    end
+
     test "the measurement system follows the locale's territory" do
       assert {:ok, %{measurement_system: :us}} =
                Localize.Inputs.Number.Unit.unit_for_locale("en", category: "length")

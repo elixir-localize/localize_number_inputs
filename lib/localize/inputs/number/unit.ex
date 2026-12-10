@@ -22,8 +22,9 @@ defmodule Localize.Inputs.Number.Unit do
   common categories; for everything else
   `preferred_unit_names/2` falls back to the full category list.
 
-  Prefixed units (SI prefixes like `decimeter`, `kilo*`, etc.)
-  are filtered out by default — see `:include_prefixed`.
+  The all-units list holds every unit Localize knows in the
+  category: CLDR's units with their SI-prefixed variants that CLDR
+  translates, such as `kilometer` and `milligram`.
 
   """
 
@@ -57,7 +58,8 @@ defmodule Localize.Inputs.Number.Unit do
     where the curated table provides it; alphabetical otherwise.
 
   * `:all_units` — list of `{name, display_name}` tuples, every
-    known unit in the category. Alphabetical by name.
+    known unit in the category, sorted by display name (by code
+    point, not by the locale's collation).
 
   """
   @type t :: %__MODULE__{
@@ -133,15 +135,6 @@ defmodule Localize.Inputs.Number.Unit do
     }
   }
 
-  # SI/other prefixes we filter out by default. Keeping the
-  # picker uncluttered for everyday use; pass
-  # `include_prefixed: true` to disable.
-  @prefix_patterns ~w(
-    yocto zepto atto femto pico nano micro deci deca hecto
-    kilo mega giga tera peta exa zetta yotta
-    quetta ronna ronto quecto kibi mebi gibi tebi pebi exbi zebi yobi
-  )
-
   @doc """
   Resolves picker display data for the given locale + category.
 
@@ -162,11 +155,10 @@ defmodule Localize.Inputs.Number.Unit do
     for. Optional; a value that is not a string resolves no
     display name.
 
-  * `:include_prefixed` — when `true`, SI-prefixed unit variants
-    (e.g. `decimeter`, `kilogram-square-meter`) are included in
-    the `:all_units` list. The default is `false` to keep
-    pickers manageable. The curated preferred lists are always
-    used as-is.
+  * `:include_prefixed` — deprecated, and has no effect: the
+    `:all_units` list always holds every unit in the category. It
+    hid units whose names began with a prefix, which took out
+    `kilogram` and `decade` and left `millimeter`.
 
   ### Returns
 
@@ -203,13 +195,12 @@ defmodule Localize.Inputs.Number.Unit do
   defp unit_info(locale, options) do
     category = Keyword.get(options, :category)
     selected = Keyword.get(options, :unit)
-    include_prefixed = Keyword.get(options, :include_prefixed, false)
 
     with {:ok, language_tag} <- Localize.validate_locale(locale || Localize.get_locale()),
          :ok <- validate_category(category),
          {:ok, system} <- Localize.Unit.measurement_system_from_locale(language_tag) do
       preferred = preferred_unit_names(category, system)
-      all = all_unit_names(category, include_prefixed)
+      all = all_unit_names(category)
 
       all_units =
         all
@@ -275,7 +266,7 @@ defmodule Localize.Inputs.Number.Unit do
   * A list of unit name strings, smallest first. A curated
     category without a list for `system` answers its metric
     list; a category with no curation answers
-    `all_unit_names(category, false)`, and an unknown category
+    `all_unit_names(category)`, and an unknown category
     `[]`.
 
   ### Examples
@@ -291,10 +282,10 @@ defmodule Localize.Inputs.Number.Unit do
   def preferred_unit_names(category, system) do
     case Map.fetch(@preferred_by_system, category) do
       {:ok, by_system} ->
-        Map.get(by_system, system, by_system[:metric] || all_unit_names(category, false))
+        Map.get(by_system, system, by_system[:metric] || all_unit_names(category))
 
       :error ->
-        all_unit_names(category, false)
+        all_unit_names(category)
     end
   end
 
@@ -305,9 +296,7 @@ defmodule Localize.Inputs.Number.Unit do
 
   * `category` is a category string from `known_categories/0`.
 
-  * `include_prefixed` — when `true`, includes SI-prefixed
-    variants (e.g. `decimeter`, `kilogram-square-meter`). The
-    default is `false`.
+  * `include_prefixed` is deprecated and ignored.
 
   ### Returns
 
@@ -316,25 +305,21 @@ defmodule Localize.Inputs.Number.Unit do
 
   ### Examples
 
-      iex> Localize.Inputs.Number.Unit.all_unit_names("mass")
-      ["carat", "dalton", "earth-mass", "fun", "grain", "gram", "ounce", "ounce-troy",
-       "pound", "slug", "solar-mass", "stone", "ton", "tonne"]
+      iex> "kilogram" in Localize.Inputs.Number.Unit.all_unit_names("mass")
+      true
+
+      iex> "decade" in Localize.Inputs.Number.Unit.all_unit_names("year-duration")
+      true
 
       iex> Localize.Inputs.Number.Unit.all_unit_names("nonsense")
       []
 
   """
   @spec all_unit_names(String.t(), boolean()) :: [String.t()]
-  def all_unit_names(category, include_prefixed \\ false) do
-    units = Map.get(Localize.Unit.known_units_by_category(), category, [])
-
-    if include_prefixed do
-      Enum.sort(units)
-    else
-      units
-      |> Enum.reject(&prefixed?/1)
-      |> Enum.sort()
-    end
+  def all_unit_names(category, _include_prefixed \\ false) do
+    Localize.Unit.known_units_by_category()
+    |> Map.get(category, [])
+    |> Enum.sort()
   end
 
   # ── internal ────────────────────────────────────────────────
@@ -378,9 +363,5 @@ defmodule Localize.Inputs.Number.Unit do
     |> String.replace("-", " ")
     |> String.split(" ")
     |> Enum.map_join(" ", &String.capitalize/1)
-  end
-
-  defp prefixed?(name) do
-    Enum.any?(@prefix_patterns, fn p -> String.starts_with?(name, p) end)
   end
 end
