@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.5.1] — Unreleased
+
+### Fixed
+
+* `unit_input/1` passes `js={false}` on to its unit picker, and `unit_picker/1` takes `:js`; the picker always rendered `phx-hook="UnitPicker"`.
+
 ## [v0.5.0] — 2026-12-10
 
 ### Added

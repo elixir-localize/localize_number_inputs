@@ -2,7 +2,13 @@
 
 Work on the locale-aware number and unit inputs. Items 32 and 33 come from the Mishka CMS review in `~/Development/localize/mishka-gaps.md`.
 
+## Open
+
+* [ ] **Unit picker without its hook** — the trigger only opens through the `UnitPicker` hook, so in a plain HTML form or with `js={false}` the unit always submits the default (millimeter for `de` lengths); the docs do not say so. Options: a native `<select>` when `js={false}`, or a `<noscript>` select beside the hidden input. Found from the playground's plain-form page.
+
 ## Done
+
+* [x] **`js={false}` reaches the unit picker** — `unit_picker/1` takes `:js`, and `unit_input/1` passes its own. 2026-12-10, for v0.5.1.
 
 * [x] **Unit picker labels in its locale** — looked up with `Localize.Inputs.Locale.with_gettext_locale/2`. 2026-12-10, for v0.5.0.
 

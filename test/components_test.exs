@@ -541,6 +541,43 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     end
   end
 
+  describe ":js" do
+    test "js={false} renders no hook anywhere in unit_input/1, the picker included" do
+      assigns = %{}
+
+      hooked =
+        to_html(~H"""
+        <Components.unit_input name="height" category="length" locale="de" />
+        """)
+
+      plain =
+        to_html(~H"""
+        <Components.unit_input name="height" category="length" locale="de" js={false} />
+        """)
+
+      assert hooked =~ ~s(phx-hook="NumberInput")
+      assert hooked =~ ~s(phx-hook="UnitPicker")
+      refute plain =~ "phx-hook"
+    end
+
+    test "js={false} renders no hook on unit_picker/1" do
+      assigns = %{}
+
+      hooked =
+        to_html(~H"""
+        <Components.unit_picker name="unit" current="meter" category="length" />
+        """)
+
+      plain =
+        to_html(~H"""
+        <Components.unit_picker name="unit" current="meter" category="length" js={false} />
+        """)
+
+      assert hooked =~ ~s(phx-hook="UnitPicker")
+      refute plain =~ "phx-hook"
+    end
+  end
+
   describe ":formatter_options" do
     test "renders no data-formatter-options without them" do
       refute number_input_html(Decimal.new("1.5"), "da") =~ "data-formatter-options"

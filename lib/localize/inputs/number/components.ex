@@ -877,6 +877,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
       nil
     end
 
+    defp picker_hook_name(true) do
+      "UnitPicker"
+    end
+
+    defp picker_hook_name(_js) do
+      nil
+    end
+
     defp input_mode(true) do
       "numeric"
     end
@@ -973,8 +981,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
       locale the catalog has no translations for.
 
     * `:integer`, `:min`, `:max`, `:decimals`, `:align`,
-      `:placeholder`, `:js`, `:formatter_options`, `:class`,
+      `:placeholder`, `:formatter_options`, `:class`,
       `:input_class` — as for `number_input/1`.
+
+    * `:js` — set to `false` to skip the `phx-hook` attribute on
+      both the amount field and the unit picker.
 
     * `:include_prefixed` — deprecated, and has no effect: the
       All-units section lists every unit in the category.
@@ -1071,6 +1082,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           locale={@language_tag}
           class={@picker_class}
           id={"#{@id}-picker"}
+          js={@js}
         />
       </div>
       """
@@ -1125,6 +1137,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:variant` — `:auto` (default), `:dropdown`, or `:sheet`.
 
+    * `:js` — set to `false` to skip the `phx-hook` attribute.
+
     * `:id` — the picker's id. Give one in a LiveView: without
       it the picker gets a new id, and its hook remounts, on every
       render.
@@ -1159,6 +1173,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     attr(:locale, :any, default: nil)
     attr(:include_prefixed, :boolean, default: false)
     attr(:variant, :atom, default: :auto, values: [:auto, :dropdown, :sheet])
+    attr(:js, :boolean, default: true)
     attr(:id, :string, default: nil)
     attr(:class, :string, default: nil)
     attr(:button_class, :string, default: nil)
@@ -1177,7 +1192,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         data-current={@current}
         data-variant={value_attr(@variant)}
         data-category={string_or_nil(@category)}
-        phx-hook="UnitPicker"
+        phx-hook={picker_hook_name(@js)}
       >
         <button
           type="button"
