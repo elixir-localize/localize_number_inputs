@@ -10,6 +10,15 @@ defmodule Localize.Inputs.Number.Parser do
   reads any of them as the group separator in a locale that groups
   with a space.
 
+  * `parse_number/2` reads a number input's text in the locale, as
+    a `Decimal`, or an integer with `integer: true`.
+
+  * `parse_percent/2` reads a percent input's figure and returns
+    the fraction, so `"45"` is `Decimal.new("0.45")`.
+
+  * `to_canonical/1` writes a number in the plain form the
+    components put in `data-amount` and the bound attributes.
+
   """
 
   # The most digits a number's plain form may have: decimal128's

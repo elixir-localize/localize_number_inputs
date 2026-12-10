@@ -2,6 +2,19 @@ defmodule Localize.Inputs.Number.Validator do
   @moduledoc """
   Server-side validation for parsed number values.
 
+  * `validate_number/2` checks a number against `:min`, `:max`,
+    `:decimals` and `:required`.
+
+  * `validate_percent/2` does the same for a percent, with the
+    bounds and decimals in percent figures (`max: 100`).
+
+  * `validate_unit/2` checks a unit input's amount and that its
+    unit is one the picker for the category offers.
+
+  Each returns `:ok` or `{:error, %Localize.Inputs.ValidationError{}}`
+  listing every failure. Values are parsed first with
+  `Localize.Inputs.Number.Parser`.
+
   Pure Elixir, no Ecto dependency. The Ecto changeset bridge is
   in `Localize.Inputs.Number.Changeset`.
 
