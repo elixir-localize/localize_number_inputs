@@ -103,11 +103,18 @@ defmodule Localize.NumberInputs.MixProject do
     ] ++ maybe_json_polyfill()
   end
 
+  # json_polyfill (the EEP 68 `:json` module for OTP 26) is for this
+  # project's own dev, test and CI runs only. An `only:` dependency
+  # never enters the hex package, so the OTP of the machine that
+  # publishes does not decide the package's dependencies. OTP 26
+  # hosts add it themselves, as Localize already requires (its
+  # supervisor raises at start without `:json`); see the README. It is
+  # not fetched on OTP 27 and later, where `:json` is built in.
   defp maybe_json_polyfill do
     if Code.ensure_loaded?(:json) do
       []
     else
-      [{:json_polyfill, "~> 0.2 or ~> 1.0"}]
+      [{:json_polyfill, "~> 0.2 or ~> 1.0", only: [:dev, :test]}]
     end
   end
 

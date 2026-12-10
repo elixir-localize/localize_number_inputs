@@ -40,6 +40,8 @@ def deps do
 end
 ```
 
+On OTP 26, also add `{:json_polyfill, "~> 0.2 or ~> 1.0"}`: [json_polyfill](https://hex.pm/packages/json_polyfill) provides the OTP 27 `:json` module that Localize and `:formatter_options` use. OTP 27 and later need no extra dependency.
+
 ## Quick start
 
 Import the components in your view module with `import Localize.Inputs.Number.Components`, then:

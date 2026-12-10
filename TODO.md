@@ -8,13 +8,13 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`).
 
-* [ ] **CI and lock** — OTP rows to 27.3.4.21, 28.5.0.10 and 29.2; `phoenix_live_view` 1.2.16; `maybe_json_polyfill/0` decides the published package's dependencies by the publishing machine's OTP (money_input moved it to `only: [:dev, :test]` with a README note for OTP 26; `FormatterOptions.encode/1` calls `:json` at runtime, so decide with that in mind).
-
 ## Blocked
 
 * [ ] **Lumen fails its own category** — Localize lists lumen under `"luminous-flux"` but `unit_category/1` says `"luminous-intensity"`; reported to the Localize session (shared notes `localize-unit-categories.md`). Remove the `upstream` exclusion in the picker sweep test once fixed.
 
 ## Done
+
+* [x] **CI and lock** — OTP rows 27.3.4.21, 28.5.0.10, 29.2; `phoenix_live_view` 1.2.16; `json_polyfill` is `only: [:dev, :test]` with a README note for OTP 26 hosts. 2026-12-10, v0.4.0.
 
 * [x] **Documentation** — `include_prefixed` deprecated (All units lists every unit), unreadable validator bounds ignored as documented, `1e6144` example, `:all_units` sort, `FormatterOptionsError` in the CHANGELOG, dead JS removed. 2026-12-10, v0.4.0.
 
