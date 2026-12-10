@@ -16,11 +16,11 @@
 
 ### Changed
 
-* Requires `localize ~> 1.13`, whose parser reads a percent with `format: :percent`.
+* Requires `localize ~> 1.14`, whose parser reads a percent with `format: :percent`, refuses `de` "0.125" as a grouped number and reads more than 34 digits. Its formatter renders `-u-nu-native` in the locale's digits and keeps every digit of a float.
 
 ### Fixed
 
-* The unit picker's All-units list includes prefixed units: the prefix filter hid `kilogram` and `decade` (and on Localize 1.13.1 `kilometer`, but not `millimeter`). `:include_prefixed` is deprecated and has no effect.
+* The unit picker's All-units list includes prefixed units: the prefix filter hid `kilogram` and `decade` (and on Localize 1.14 `kilometer`, but not `millimeter`). `:include_prefixed` is deprecated and has no effect.
 
 * The All-units list also holds every unit the preferred lists offer, so `foot-per-second` in a US speed picker is in both.
 

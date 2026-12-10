@@ -2,11 +2,9 @@
 
 Work on the locale-aware number and unit inputs. Items 32 and 33 come from the Mishka CMS review in `~/Development/localize/mishka-gaps.md`.
 
-## Blocked
-
-* [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). On 1.13.0 the parsers also refuse a number of more than 34 significant digits ("a parseable number string"); 1.13.1 reads them. Also remove the `upstream = [{"luminous-flux", "lumen"}]` exclusion in the picker sweep test (1.13.1 files lumen under "luminous-flux"; the sweep passes without it on Localize main 25e28186).The adversarial "a value that fits renders and parses back" test (700 digits) also needs it. If 1.13.1 also fixes `grouping: :sizes` reading "0.125" as 125 in `de` and its {3,3} fallback for non-own systems (hi-u-nu-arab), add regression tests for both; otherwise they stay open against Localize. Blocked on Localize 1.13.1 reaching hex (1.13.0 is the latest, checked 2026-12-10).
-
 ## Done
+
+* [x] **Require Localize 1.14** — `~> 1.14`, relocked at 1.14.0; regression tests for native/finance/traditio rendering, "0.125", a non-own system's grouping and 40-digit parsing; lumen exclusion and the parser's NaN/infinity workaround removed. 2026-12-10.
 
 * [x] **Negative percent with a leading sign** — Kip: the sign stays a fixed label beside the signed figure (`%-45` in `tr`); documented in `percent_input/1`. 2026-12-10.
 

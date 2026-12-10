@@ -156,7 +156,11 @@ defmodule Localize.NumberInputsTest do
             {"12,34", :en},
             {"1,5", :en},
             {"1,23,456", :en},
-            {"12,34", :"en-IN"}
+            {"12,34", :"en-IN"},
+            # A first group that begins with a zero is a decimal
+            # written with the other locale's separator.
+            {"0.125", :de},
+            {"0,125", :en}
           ] do
         assert {:error, %Localize.InvalidValueError{}} =
                  Localize.Inputs.Number.Parser.parse_number(text, locale: locale),
@@ -175,11 +179,22 @@ defmodule Localize.NumberInputsTest do
             {"1\u202F234,5", :fr, "1234.5"},
             {"1 234,5", :fr, "1234.5"},
             {"1.234", :es, "1234"},
-            {"1234567", :de, "1234567"}
+            {"1234567", :de, "1234567"},
+            # A number system the locale has no patterns for takes the
+            # locale's own grouping.
+            {"१२,३४,५६७", :"en-IN-u-nu-deva", "1234567"},
+            {"١٢٬٣٤٬٥٦٧", :"hi-u-nu-arab", "1234567"}
           ] do
         assert {:ok, decimal} = Localize.Inputs.Number.Parser.parse_number(text, locale: locale)
         assert Decimal.equal?(decimal, Decimal.new(expected)), inspect({text, locale})
       end
+    end
+
+    test "reads a number of more than 34 significant digits" do
+      text = "1234567890123456789012345678901234567890.5"
+
+      assert {:ok, decimal} = Localize.Inputs.Number.Parser.parse_number(text, locale: :en)
+      assert Decimal.to_string(decimal, :normal) == text
     end
 
     test "grouping: nil reads groups leniently, and an unknown :grouping is an error" do
@@ -851,10 +866,6 @@ defmodule Localize.NumberInputsTest do
     test "every unit a picker offers passes validate_unit with the picker's category" do
       unit = Localize.Inputs.Number.Unit
 
-      # Localize lists lumen under "luminous-flux" while its
-      # `unit_category/1` says "luminous-intensity"; reported upstream.
-      upstream = [{"luminous-flux", "lumen"}]
-
       offered =
         for category <- unit.known_categories(),
             units <- [
@@ -876,7 +887,7 @@ defmodule Localize.NumberInputsTest do
             )
         end)
 
-      assert rejected -- upstream == []
+      assert rejected == []
     end
 
     test "month and year are year-duration units, and second to week duration units" do

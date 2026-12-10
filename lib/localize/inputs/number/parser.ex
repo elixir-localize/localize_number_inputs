@@ -334,7 +334,6 @@ defmodule Localize.Inputs.Number.Parser do
         |> Localize.Number.Parser.parse(
           Keyword.put(parser_options, :number, number_kind(options))
         )
-        |> reject_non_finite(string)
       end
     end
   end
@@ -364,7 +363,6 @@ defmodule Localize.Inputs.Number.Parser do
         string
         |> normalize()
         |> Localize.Number.Parser.parse(parser_options)
-        |> reject_non_finite(string)
       end
     end
   end
@@ -411,28 +409,6 @@ defmodule Localize.Inputs.Number.Parser do
       {:ok, _digits} -> nil
       {:error, _exception} -> :latn
     end
-  end
-
-  # NaN and Infinity are not numbers a form can submit: Ecto
-  # raises casting either into a `:decimal` field. Localize 1.13.0
-  # reads the words "NaN", "inf" and "Infinity" with
-  # `number: :decimal`, so they are rejected here whatever the
-  # parser accepts.
-  defp reject_non_finite({:ok, %Decimal{} = number} = result, string) do
-    if Decimal.nan?(number) or Decimal.inf?(number) do
-      {:error,
-       Localize.InvalidValueError.exception(
-         value: string,
-         expected: "a finite number",
-         context: inspect(__MODULE__)
-       )}
-    else
-      result
-    end
-  end
-
-  defp reject_non_finite(result, _string) do
-    result
   end
 
   # The digits of the plain form: "1000" for 1e3, "0.001" for 1e-3.

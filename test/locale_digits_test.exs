@@ -131,6 +131,41 @@ defmodule Localize.Inputs.Number.LocaleDigitsTest do
     end
   end
 
+  describe "a native, finance or traditio number system" do
+    # Localize 1.13.0 left `native` on Latin digits, raised on a negative
+    # value in these systems, and rendered `en-u-nu-finance` blank. A
+    # finance or traditional system that is algorithmic (Chinese
+    # `hansfin`, Tamil `taml`) renders in Latin digits.
+    @by_type [
+      {"hi-u-nu-native", "deva"},
+      {"ar-u-nu-native", "arab"},
+      {"en-u-nu-native", "latn"},
+      {"en-u-nu-finance", "latn"},
+      {"zh-u-nu-finance", "latn"},
+      {"ta-u-nu-traditio", "latn"},
+      {"hi-u-nu-traditio", "latn"}
+    ]
+
+    test "number_input renders negative values in the system's digits that parse back" do
+      for {locale, system} <- @by_type, value <- ["-1234567.5", "-7", "1234.5"] do
+        decimal = Decimal.new(value)
+        assigns = %{locale: locale, value: decimal}
+
+        number =
+          rendered_to_string(~H"""
+          <.number_input name="n" value={@value} locale={@locale} />
+          """)
+
+        text = input_value(number)
+
+        assert number =~ ~s|data-number-system="#{system}"|, "#{locale} #{value}"
+        assert text != "", "#{locale} #{value}"
+        assert {:ok, read} = Parser.parse_number(text, locale: locale)
+        assert Decimal.equal?(read, decimal), "#{locale} #{value}"
+      end
+    end
+  end
+
   defp input_value(html) do
     [value] =
       Regex.run(~r/<input(?![^>]*type="hidden")[^>]* value="([^"]*)"/, html,
