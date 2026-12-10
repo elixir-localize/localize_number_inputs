@@ -181,6 +181,9 @@ defmodule Localize.Inputs.Number.Parser do
   * `nil` when the input is `nil`, not a number, or has more than
     6144 digits in its plain form.
 
+  A zero is written without a sign or padding: `0E+5` and `-0` are
+  `"0"`, and `0.000` keeps its fraction digits as `"0.000"`.
+
   ### Examples
 
       iex> Localize.Inputs.Number.Parser.to_canonical(Decimal.new("1234.56"))
@@ -188,6 +191,9 @@ defmodule Localize.Inputs.Number.Parser do
 
       iex> Localize.Inputs.Number.Parser.to_canonical(1.5)
       "1.5"
+
+      iex> Localize.Inputs.Number.Parser.to_canonical(Decimal.new("0E+5"))
+      "0"
 
       iex> Localize.Inputs.Number.Parser.to_canonical(nil)
       nil
@@ -204,6 +210,16 @@ defmodule Localize.Inputs.Number.Parser do
     end
   end
 
+  # Decimal writes a zero with a positive exponent padded (`0E+5` as
+  # "000000") and keeps a negative zero's sign.
+  def to_canonical(%Decimal{coef: 0, exp: exp}) when exp >= 0 or exp < -@max_digits do
+    "0"
+  end
+
+  def to_canonical(%Decimal{coef: 0} = value) do
+    Decimal.to_string(%{value | sign: 1}, :normal)
+  end
+
   def to_canonical(%Decimal{} = value) do
     if representable?(value) do
       Decimal.to_string(value, :normal)
@@ -213,7 +229,7 @@ defmodule Localize.Inputs.Number.Parser do
   def to_canonical(value) when is_float(value) do
     value
     |> Decimal.from_float()
-    |> Decimal.to_string(:normal)
+    |> to_canonical()
   end
 
   def to_canonical(_value) do

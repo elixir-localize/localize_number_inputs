@@ -70,15 +70,17 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     the number. The default is `false`.
 
   * `:wheel_step` — how much the wheel changes the number: a
-    positive number of at most 6144 digits, or `:progressive`. The
-    default is AutoNumeric's.
+    number from `1.0e-308` to `1.0e308`, or `:progressive`.
+    AutoNumeric reads it as a JavaScript number, and a step finer
+    than the field's decimals changes nothing. The default is
+    AutoNumeric's.
 
   * `:modify_value_on_up_down_arrow` — `true` lets the up and down
     arrow keys change the number. The default is AutoNumeric's.
 
   * `:up_down_step` — how much an arrow key changes the number: a
-    positive number of at most 6144 digits, or `:progressive`. The
-    default is AutoNumeric's.
+    number from `1.0e-308` to `1.0e308`, or `:progressive`, read as
+    `:wheel_step` is. The default is AutoNumeric's.
 
   * `:empty_input_behavior` — what an empty field shows: `:focus`,
     `:press`, `:always`, `:zero` or `:null`. The default is
@@ -119,6 +121,13 @@ defmodule Localize.Inputs.Number.FormatterOptions do
   # its padding costs time in proportion (10^8 took 2.5 s; 10^9
   # throws "Invalid string length").
   @max_padding 6144
+
+  # A step AutoNumeric reads as a JavaScript number: below about 1e-323
+  # it is 0, which AutoNumeric rejects (the field loses its formatting),
+  # and above about 1.8e308 it is Infinity. The range is kept inside
+  # both, where the number is finite and not zero.
+  @min_step Decimal.new("1E-308")
+  @max_step Decimal.new("1E+308")
 
   @caret_positions %{
     nil => nil,
@@ -161,10 +170,9 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     select_on_focus: {"selectOnFocus", :boolean, "a boolean"},
     select_number_only: {"selectNumberOnly", :boolean, "a boolean"},
     modify_value_on_wheel: {"modifyValueOnWheel", :boolean, "a boolean"},
-    wheel_step: {"wheelStep", :step, "a positive number of at most 6144 digits or :progressive"},
+    wheel_step: {"wheelStep", :step, "a number from 1.0e-308 to 1.0e308 or :progressive"},
     modify_value_on_up_down_arrow: {"modifyValueOnUpDownArrow", :boolean, "a boolean"},
-    up_down_step:
-      {"upDownStep", :step, "a positive number of at most 6144 digits or :progressive"},
+    up_down_step: {"upDownStep", :step, "a number from 1.0e-308 to 1.0e308 or :progressive"},
     empty_input_behavior:
       {"emptyInputBehavior", {:enum, @empty_input_behaviors},
        ":focus, :press, :always, :zero or :null"},
@@ -375,16 +383,15 @@ defmodule Localize.Inputs.Number.FormatterOptions do
     autonumeric_value(:step, Decimal.from_float(value))
   end
 
-  # A finite, positive decimal, written without an exponent as
-  # AutoNumeric requires. `to_canonical/1` writes at most 6144
-  # digits and is `nil` for a wider value, which Decimal would raise
-  # writing out.
+  # A finite, positive decimal in the range a JavaScript number holds,
+  # written without an exponent as AutoNumeric requires.
+  # `to_canonical/1` writes at most 6144 digits and is `nil` for a
+  # wider value, which Decimal would raise writing out.
   defp autonumeric_value(:step, %Decimal{sign: 1, coef: coef} = value)
        when is_integer(coef) and coef > 0 do
-    case Localize.Inputs.Number.Parser.to_canonical(value) do
-      nil -> :error
-      text -> {:ok, text}
-    end
+    value
+    |> Localize.Inputs.Number.Parser.to_canonical()
+    |> step_text(value)
   end
 
   defp autonumeric_value({:enum, values}, value) do
@@ -393,6 +400,20 @@ defmodule Localize.Inputs.Number.FormatterOptions do
 
   defp autonumeric_value(_kind, _value) do
     :error
+  end
+
+  # `to_canonical/1` has already refused a step wider than 6144 digits,
+  # by its exponent, so the comparisons stay small.
+  defp step_text(nil, _value) do
+    :error
+  end
+
+  defp step_text(text, value) do
+    if Decimal.compare(value, @min_step) != :lt and Decimal.compare(value, @max_step) != :gt do
+      {:ok, text}
+    else
+      :error
+    end
   end
 
   # A decimal-separator alternative is one punctuation mark or symbol.

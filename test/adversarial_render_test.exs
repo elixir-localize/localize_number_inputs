@@ -171,6 +171,35 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
   end
 
+  describe "a zero value" do
+    test "renders 0, with no sign or padding in the amount" do
+      for value <- [
+            Decimal.new("0E+5"),
+            Decimal.new("-0"),
+            Decimal.new("-0E+3"),
+            Decimal.new("-0.00"),
+            -0.0,
+            0
+          ],
+          component <- [:number_input, :percent_input, :unit_input] do
+        html = render_html(component, value: value)
+        context = "#{component} #{inspect(value)}"
+        assert html =~ ~s(value="0"), context
+        assert [amount] = Regex.run(~r/data-amount="([^"]*)"/, html, capture: :all_but_first)
+        assert amount =~ ~r/^0(\.0*)?$/, context
+      end
+    end
+  end
+
+  describe "a missing required attribute" do
+    test "a missing :category renders an empty unit list" do
+      for component <- [:unit_input, :unit_picker] do
+        html = render_html(component, [], [:category, :include_prefixed, :default_unit])
+        refute html =~ "data-category=", "#{component}"
+      end
+    end
+  end
+
   describe "a value of NaN or Infinity" do
     test "typed text renders as typed" do
       for component <- [:number_input, :percent_input, :unit_input],
@@ -426,7 +455,7 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     :ok
   end
 
-  defp render_html(component, overrides) do
+  defp render_html(component, overrides, dropped \\ []) do
     _ = :__bad__
 
     base_form =
@@ -461,7 +490,10 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
       rest: %{}
     }
 
-    assigns = Map.merge(base_assigns, Map.new(overrides))
+    assigns =
+      base_assigns
+      |> Map.merge(Map.new(overrides))
+      |> Map.drop(dropped)
 
     rendered =
       case component do

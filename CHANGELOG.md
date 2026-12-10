@@ -20,6 +20,10 @@
 
 ### Fixed
 
+* A zero renders as `0` in every input: `0E+5` wrote `data-amount="000000"` and a negative zero rendered `-0`; `Parser.to_canonical/1` writes `"0"` for both.
+
+* `unit_input/1` and `unit_picker/1` render an empty unit list when `:category` is missing, where they raised `KeyError`.
+
 * The hook no longer rounds a paste to the field's decimals (AutoNumeric showed `12.5` pasted into an integer field as 13) or reads it in a field with its own digits as `125`; it is kept for the server to report.
 
 * The hook reads a full-width or small minus sign (`－`, `﹣`), a minus after the number, and in a field with its own digits a digit typed before the minus sign, as negative.

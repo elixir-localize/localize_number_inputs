@@ -496,6 +496,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp format_percent_value(value, language_tag, percent) do
       if Localize.Inputs.Number.Parser.representable?(value) do
         value
+        |> without_negative_zero()
         |> percent_figure()
         |> format_figure(language_tag, percent)
       else
@@ -595,7 +596,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # out the widest.
     defp format_value(value, language_tag) when is_number(value) or is_struct(value, Decimal) do
       if Localize.Inputs.Number.Parser.representable?(value) do
-        format_number(value, language_tag)
+        value
+        |> without_negative_zero()
+        |> format_number(language_tag)
       else
         {"", nil}
       end
@@ -654,9 +657,20 @@ if Code.ensure_loaded?(Phoenix.Component) and
     end
 
     defp plain_amount(value) when is_float(value) do
+      Localize.Inputs.Number.Parser.to_canonical(value)
+    end
+
+    # A negative zero renders as 0: Localize writes it "-0".
+    defp without_negative_zero(%Decimal{coef: 0} = value) do
+      %{value | sign: 1}
+    end
+
+    defp without_negative_zero(value) when is_float(value) and value == 0.0 do
+      0.0
+    end
+
+    defp without_negative_zero(value) do
       value
-      |> Decimal.from_float()
-      |> Decimal.to_string(:normal)
     end
 
     # A bound or `:decimals` renders as text. The component is
@@ -1071,10 +1085,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
       language_tag = Localize.Inputs.Locale.resolve(assigns[:locale])
       locale_data = safe_number_for_locale(language_tag)
 
+      # A missing `:category` (a required attribute) renders an empty
+      # picker rather than raising `KeyError` on the render path.
+      category = assigns[:category]
+
       unit_data =
         safe_unit_for_locale(language_tag,
-          category: assigns.category,
-          include_prefixed: assigns.include_prefixed
+          category: category,
+          include_prefixed: assigns[:include_prefixed] == true
         )
 
       %{name: name_base, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
@@ -1083,6 +1101,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:language_tag, language_tag)
       |> assign(:locale_data, locale_data)
       |> assign(:unit_data, unit_data)
+      |> assign(:category, category)
       |> assign(:name_base, name_base)
       |> assign(:id, id)
       |> assign(:value, value)
@@ -1095,7 +1114,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp assign_unit_value(assigns) do
       {amount, unit} = extract_amount_and_unit(assigns.value)
 
-      selected_unit = valid_text(unit || assigns.default_unit || default_unit(assigns.unit_data))
+      selected_unit =
+        valid_text(unit || assigns[:default_unit] || default_unit(assigns.unit_data))
+
       {formatted, plain_amount} = format_value(amount, assigns.language_tag)
 
       assigns
@@ -1232,10 +1253,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp assign_unit_picker(assigns) do
       language_tag = Localize.Inputs.Locale.resolve(assigns[:locale])
 
+      # A missing `:category` (a required attribute) renders an empty
+      # picker rather than raising `KeyError` on the render path.
+      category = assigns[:category]
+
       unit_data =
         safe_unit_for_locale(language_tag,
-          category: assigns.category,
-          include_prefixed: assigns.include_prefixed
+          category: category,
+          include_prefixed: assigns[:include_prefixed] == true
         )
 
       id = picker_id(assigns[:id])
@@ -1244,6 +1269,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
       assigns
       |> assign(:unit_data, unit_data)
+      |> assign(:category, category)
       |> assign(:sections, unit_picker_sections(unit_data))
       |> assign(:id, id)
       |> assign(:hidden_name, hidden_name)
