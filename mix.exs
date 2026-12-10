@@ -36,10 +36,9 @@ defmodule Localize.NumberInputs.MixProject do
   end
 
   defp description do
-    "Locale-aware number-like form input components for Phoenix LiveView. " <>
-      "`<.number_input>` (plain decimal/integer), `<.percent_input>` and `<.permille_input>` " <>
-      "(a percent or per mille shown with the locale's sign) and `<.unit_input>` " <>
-      "(number + unit-of-measure picker). " <>
+    "Locale-aware number form inputs for Phoenix LiveView: `<.number_input>`, " <>
+      "`<.percent_input>` and `<.permille_input>` (shown with the locale's sign) and " <>
+      "`<.unit_input>` (number + unit-of-measure picker). " <>
       "Built on Localize CLDR data; AutoNumeric-backed live formatting."
   end
 
