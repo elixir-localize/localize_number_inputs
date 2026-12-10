@@ -6,8 +6,6 @@ Work on the locale-aware number and unit inputs. Items 32 and 33 come from the M
 
 Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 
-* [ ] **Paste blocked by an extension** — when a Safari extension such as StopTheMadness stops the paste event, the browser inserts the text but AutoNumeric never sees it, and the field goes blank on blur (browser: `1,234.5` and `−7` in `en`). money_input catches the `beforeinput` of type `insertFromPaste` and hands the text to AutoNumeric (`pasteAutoNumericMissed`, `setPastedAmount`).
-
 * [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). The Localize working tree also adds `milligram` to `mass`, which the `Unit.all_unit_names/2` doctest will need.
 
 * [ ] **Documentation** — `include_prefixed` promises units it does not add, the `1e7000` example cannot be built, the bound-typo moduledoc claim is wrong, `:all_units` sort is misdescribed, `FormatterOptionsError` missing from the CHANGELOG, dead JS code.
@@ -19,6 +17,8 @@ Found in the independent pre-release review of 2026-12-09; all block 0.4.0.
 * [ ] **Lumen fails its own category** — Localize lists lumen under `"luminous-flux"` but `unit_category/1` says `"luminous-intensity"`; reported to the Localize session (shared notes `localize-unit-categories.md`). Remove the `upstream` exclusion in the picker sweep test once fixed.
 
 ## Done
+
+* [x] **Paste blocked by an extension** — the hook catches the browser's `beforeinput` of type `insertFromPaste`, re-sends the paste, and sets the number itself when that is stopped too. 2026-12-10, v0.4.0.
 
 * [x] **Smaller render defects** — a zero renders `0` (no padding or sign), formatter steps are bounded to 1e-308..1e308, and a missing `:category` renders an empty list. 2026-12-09, v0.4.0.
 

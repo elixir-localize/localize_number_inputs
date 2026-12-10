@@ -515,15 +515,9 @@ function watchPaste(hook) {
   hook.onCleanPaste = (event) => {
     const text = (event.clipboardData || window.clipboardData)?.getData("text");
     if (!text) return;
-    const figure = hook.data.percent ? withoutPercentSign(text, hook.data.percent) : text;
+    const { figure, cleaned, settings } = pasteTexts(hook, text);
 
     if (hook.an) {
-      const settings = hook.an.getSettings();
-      const cleaned = withDecimalAlternative(
-        forAutoNumeric(figure, autoNumericMinus(hook.data.minus)),
-        settings.decimalCharacter,
-        settings.decimalCharacterAlternative,
-      );
       if (!fitPastedDecimals(hook, cleaned, settings)) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -544,13 +538,99 @@ function watchPaste(hook) {
       insertPaste(hook.input, figure);
     }
   };
+  hook.onMissedPaste = (event) => pasteMissed(hook, event);
   hook.input.addEventListener("paste", hook.onCleanPaste, true);
+  hook.input.addEventListener("beforeinput", hook.onMissedPaste, true);
 }
 
 function stopPaste(hook) {
   if (!hook.onCleanPaste) return;
   hook.input.removeEventListener("paste", hook.onCleanPaste, true);
+  hook.input.removeEventListener("beforeinput", hook.onMissedPaste, true);
   hook.onCleanPaste = null;
+  hook.onMissedPaste = null;
+}
+
+// The text of a paste as the field reads it: `figure` without a
+// percent field's sign, and `cleaned` as AutoNumeric is given it,
+// with every minus sign written as the field's AutoNumeric minus and
+// the decimal alternative as the decimal separator.
+function pasteTexts(hook, text) {
+  const figure = hook.data.percent ? withoutPercentSign(text, hook.data.percent) : text;
+  if (!hook.an) return { figure, cleaned: figure, settings: null };
+  const settings = hook.an.getSettings();
+  const cleaned = withDecimalAlternative(
+    forAutoNumeric(figure, autoNumericMinus(hook.data.minus)),
+    settings.decimalCharacter,
+    settings.decimalCharacterAlternative,
+  );
+  return { figure, cleaned, settings };
+}
+
+// Some browser extensions (StopTheMadness, for one) stop every
+// `paste` event before the page sees it. AutoNumeric then misses the
+// paste, the browser inserts the text itself, and AutoNumeric puts
+// its own number back when the user leaves the field. The browser's
+// `beforeinput` for that insertion still arrives, and only when no
+// listener cancelled the paste, which AutoNumeric always does with a
+// paste it reads. Cancel the insertion and hand the text to the
+// field as a paste; when that paste is stopped too, set the number
+// the text gives. A field without AutoNumeric reads the inserted
+// text as it is, and the server reads a percent sign in it.
+function pasteMissed(hook, event) {
+  if (!hook.an || event.inputType !== "insertFromPaste") return;
+  const text = event.dataTransfer?.getData("text/plain") || event.data || "";
+  if (!text) return;
+  event.preventDefault();
+  if (typeof DataTransfer === "function") {
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    const paste = new ClipboardEvent("paste", {
+      clipboardData: data,
+      bubbles: true,
+      cancelable: true,
+    });
+    if (!hook.input.dispatchEvent(paste) || !hook.an) return;
+  }
+  const { figure, cleaned, settings } = pasteTexts(hook, text);
+  if (!fitPastedDecimals(hook, cleaned, settings)) {
+    insertPaste(hook.input, figure);
+    return;
+  }
+  setPastedNumber(hook, cleaned);
+}
+
+// The number the field holds with the pasted text in place of the
+// selection. Like AutoNumeric's own paste it keeps the digits, the
+// decimal and group separators and the minus sign, and reads them in
+// the field's settings. Text that leaves no number leaves the field
+// as it was, as AutoNumeric leaves a paste it refuses. (`unformat`
+// returns NaN for some text it cannot read, and passes other text,
+// such as "4-5", through unchanged.)
+function setPastedNumber(hook, text) {
+  const input = hook.input;
+  const settings = hook.an.getSettings();
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  const typed = input.value.slice(0, start) + text + input.value.slice(end);
+  const kept = Array.from(typed)
+    .filter(
+      (character) =>
+        (character >= "0" && character <= "9") ||
+        character === settings.decimalCharacter ||
+        character === settings.digitGroupSeparator ||
+        character === settings.negativeSignCharacter,
+    )
+    .join("");
+  if (!/[0-9]/.test(kept)) return;
+  const number = AutoNumericCtor.unformat(kept, settings);
+  if (typeof number !== "string" || !/^-?\d+(\.\d+)?$/.test(number)) return;
+  try {
+    hook.an.set(number);
+  } catch (_error) {
+    return;
+  }
+  input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 // Start AutoNumeric from the plain amount the server renders in

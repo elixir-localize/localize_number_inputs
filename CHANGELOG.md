@@ -20,6 +20,8 @@
 
 ### Fixed
 
+* The hook keeps a paste that a browser extension such as StopTheMadness stops before the page sees it; AutoNumeric fields went blank on blur.
+
 * A zero renders as `0` in every input: `0E+5` wrote `data-amount="000000"` and a negative zero rendered `-0`; `Parser.to_canonical/1` writes `"0"` for both.
 
 * `unit_input/1` and `unit_picker/1` render an empty unit list when `:category` is missing, where they raised `KeyError`.
