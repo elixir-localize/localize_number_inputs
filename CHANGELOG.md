@@ -2,6 +2,10 @@
 
 ## [v0.5.1] — Unreleased
 
+### Changed
+
+* With `js={false}`, `unit_picker/1` (and the picker in `unit_input/1`) renders a native `<select>` of the same units and labels; the hooked picker could not change the unit in a form that runs no hooks.
+
 ### Fixed
 
 * `unit_input/1` passes `js={false}` on to its unit picker, and `unit_picker/1` takes `:js`; the picker always rendered `phx-hook="UnitPicker"`.

@@ -473,9 +473,19 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
     end
 
     test "unit_picker renders for adversarial :current, :variant, :category, :id and :name" do
-      for attribute <- [:current, :variant, :category, :id, :name, :input_id, :row_class],
+      for js <- [true, false],
+          attribute <- [:current, :variant, :category, :id, :name, :input_id, :row_class],
           value <- @bad_values do
-        assert_no_raise(fn -> render(:unit_picker, [{attribute, value}]) end,
+        assert_no_raise(fn -> render(:unit_picker, [{:js, js}, {attribute, value}]) end,
+          context: "js=#{js} #{attribute}=#{inspect(value)}"
+        )
+      end
+    end
+
+    test "unit_input with js={false} renders for adversarial :category, :default_unit and :value" do
+      for attribute <- [:category, :default_unit, :value, :locale],
+          value <- @bad_values ++ [nil, "", :""] do
+        assert_no_raise(fn -> render(:unit_input, [{:js, false}, {attribute, value}]) end,
           context: "#{attribute}=#{inspect(value)}"
         )
       end

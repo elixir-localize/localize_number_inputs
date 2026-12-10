@@ -129,6 +129,8 @@ Install AutoNumeric with `npm install autonumeric`. It formats fields in locales
 
 Without AutoNumeric the input still works: the server-side parser reads what the user typed on submit, and refuses a group separator where the locale does not group, so `12.50` typed in `de` is an error rather than 1250. Live formatting and caret preservation are off in that fallback, except in a locale with digits of its own, which the hook formats without AutoNumeric.
 
+On a page without LiveView, such as a controller-rendered form, pass `js={false}`: the inputs are then plain fields, and the unit picker is a native `<select>`, since the hooked picker cannot change the unit without its hook.
+
 ### Formatter options
 
 The hook configures AutoNumeric from the locale and the component's attributes. To change how the field behaves while the user types, pass `:formatter_options` to `<.number_input>`, `<.percent_input>`, `<.permille_input>` or `<.unit_input>`, a map or keyword list of AutoNumeric options in snake_case:

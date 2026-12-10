@@ -576,6 +576,54 @@ defmodule Localize.Inputs.Number.ComponentsTest do
       assert hooked =~ ~s(phx-hook="UnitPicker")
       refute plain =~ "phx-hook"
     end
+
+    test "js={false} renders the picker as a select with the same name, sections and labels" do
+      html = native_picker_html("meter", "de")
+      [select] = Regex.run(~r/<select[^>]*>/, html)
+
+      assert select =~ ~s(name="unit")
+      assert select =~ ~s(aria-label="Einheit auswählen")
+      refute html =~ "unit-picker-trigger"
+      refute html =~ ~s(type="hidden")
+      assert html =~ ~s(<optgroup label="Bevorzugt">)
+      assert html =~ ~s(<optgroup label="Alle Einheiten">)
+      assert selected_options(html) == ["meter"]
+
+      hooked_codes =
+        Regex.scan(~r/data-code="([^"]*)"/, unit_picker_html("de"), capture: :all_but_first)
+
+      native_codes = Regex.scan(~r/<option value="([^"]*)"/, html, capture: :all_but_first)
+      assert native_codes == hooked_codes
+    end
+
+    test "a current unit the sections do not list stays selected, and no unit selects a blank" do
+      assert selected_options(native_picker_html("bogus-unit", "de")) == ["bogus-unit"]
+      assert selected_options(native_picker_html(nil, "de")) == [""]
+    end
+
+    test "unit_input/1 with js={false} submits its unit from the select" do
+      assigns = %{}
+
+      default =
+        to_html(~H"""
+        <Components.unit_input name="height" category="length" locale="de" js={false} />
+        """)
+
+      chosen =
+        to_html(~H"""
+        <Components.unit_input
+          name="height"
+          value={%{"amount" => "1,5", "unit" => "kilometer"}}
+          category="length"
+          locale="de"
+          js={false}
+        />
+        """)
+
+      assert default =~ ~r/<select[^>]* name="height\[unit\]"/
+      assert selected_options(default) == ["millimeter"]
+      assert selected_options(chosen) == ["kilometer"]
+    end
   end
 
   describe ":formatter_options" do
@@ -748,6 +796,19 @@ defmodule Localize.Inputs.Number.ComponentsTest do
     to_html(~H"""
     <Components.unit_picker name="unit" current="meter" category="length" locale={@locale} />
     """)
+  end
+
+  defp native_picker_html(current, locale) do
+    assigns = %{current: current, locale: locale}
+
+    to_html(~H"""
+    <Components.unit_picker name="unit" current={@current} category="length" locale={@locale} js={false} />
+    """)
+  end
+
+  defp selected_options(html) do
+    Regex.scan(~r/<option value="([^"]*)" selected/, html, capture: :all_but_first)
+    |> List.flatten()
   end
 
   # The decoded JSON of a tag's `data-formatter-options`.

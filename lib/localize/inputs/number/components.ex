@@ -985,7 +985,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
       `:input_class` — as for `number_input/1`.
 
     * `:js` — set to `false` to skip the `phx-hook` attribute on
-      both the amount field and the unit picker.
+      the amount field and to render the unit picker as a native
+      `<select>`, as `unit_picker/1` describes. Pass it on a page
+      without LiveView, where the hooked picker cannot change the
+      unit.
 
     * `:include_prefixed` — deprecated, and has no effect: the
       All-units section lists every unit in the category.
@@ -1106,6 +1109,15 @@ if Code.ensure_loaded?(Phoenix.Component) and
     closes it. A click or a Tab outside closes it and leaves focus
     where the user put it.
 
+    With `js={false}` the picker is a native `<select>` with the
+    same name, sections and labels, so the unit can be changed in a
+    form that runs no hooks. A page without LiveView, such as a
+    controller-rendered form, never starts the hook, so pass
+    `js={false}` there: the hooked picker's trigger does nothing
+    without it. A current unit the sections do not list stays the
+    selected option, and with no current unit a blank option is
+    selected, so an untouched picker submits the value it was given.
+
     ### Arguments
 
     * `assigns` — see the per-attribute documentation below.
@@ -1137,7 +1149,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:variant` — `:auto` (default), `:dropdown`, or `:sheet`.
 
-    * `:js` — set to `false` to skip the `phx-hook` attribute.
+    * `:js` — set to `false` to render a native `<select>` in
+      place of the hooked picker (see above).
 
     * `:id` — the picker's id. Give one in a LiveView: without
       it the picker gets a new id, and its hook remounts, on every
@@ -1183,6 +1196,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
     def unit_picker(assigns) do
       assigns = assign_unit_picker(assigns)
 
+      if assigns.js == true do
+        hooked_unit_picker(assigns)
+      else
+        native_unit_picker(assigns)
+      end
+    end
+
+    defp hooked_unit_picker(assigns) do
       ~H"""
       <div
         class={["unit-picker", @class]}
@@ -1258,6 +1279,41 @@ if Code.ensure_loaded?(Phoenix.Component) and
             <li class="unit-picker-empty" data-unit-picker-empty hidden>{@labels.no_matches}</li>
           </ul>
         </div>
+      </div>
+      """
+    end
+
+    # Without its hook nothing opens the trigger, so the picker is a
+    # native select: it submits under the hidden input's name, lists
+    # the same sections with the same labels, and keeps a current
+    # unit the sections do not list (or none) as its selected option,
+    # so an untouched field submits the value it was given.
+    defp native_unit_picker(assigns) do
+      ~H"""
+      <div
+        class={["unit-picker", "unit-picker-native", @class]}
+        id={@id}
+        data-unit-picker
+        data-locale={@unit_data.locale}
+        data-current={@current}
+        data-category={string_or_nil(@category)}
+      >
+        <select
+          name={@hidden_name}
+          id={@hidden_id}
+          class={["unit-picker-select", @button_class]}
+          aria-label={@labels.choose_unit}
+        >
+          <option :if={is_nil(@current)} value="" selected></option>
+          <option :if={@current_unlisted} value={@current} selected>{@current_display}</option>
+          <%= for {section_label, rows} <- @sections, match?([_ | _], rows) do %>
+            <optgroup label={section_label}>
+              <option :for={row <- rows} value={row.code} selected={row.code == @current}>
+                {row.name}
+              </option>
+            </optgroup>
+          <% end %>
+        </select>
       </div>
       """
     end
@@ -1457,12 +1513,15 @@ if Code.ensure_loaded?(Phoenix.Component) and
       id = picker_id(assigns[:id])
       {hidden_name, hidden_id} = unit_picker_hidden(assigns, id)
       labels = unit_picker_labels(language_tag)
+      sections = unit_picker_sections(unit_data, labels)
 
       assigns
+      |> assign(:js, Map.get(assigns, :js, true))
       |> assign(:unit_data, unit_data)
       |> assign(:category, category)
       |> assign(:labels, labels)
-      |> assign(:sections, unit_picker_sections(unit_data, labels))
+      |> assign(:sections, sections)
+      |> assign(:current_unlisted, unlisted?(current, sections))
       |> assign(:id, id)
       |> assign(:hidden_name, hidden_name)
       |> assign(:hidden_id, hidden_id)
@@ -1488,6 +1547,16 @@ if Code.ensure_loaded?(Phoenix.Component) and
           preferred: ~t"Preferred",
           all_units: ~t"All units"
         }
+      end)
+    end
+
+    defp unlisted?(nil, _sections) do
+      false
+    end
+
+    defp unlisted?(current, sections) do
+      not Enum.any?(sections, fn {_label, rows} ->
+        Enum.any?(rows, &(&1.code == current))
       end)
     end
 
