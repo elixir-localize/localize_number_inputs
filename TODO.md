@@ -2,9 +2,25 @@
 
 Work on the locale-aware number and unit inputs. Items 32 and 33 come from the Mishka CMS review in `~/Development/localize/mishka-gaps.md`.
 
+## Open
+
+Found in the second independent review of 2026-12-10, against Localize main 25e28186; all block 0.4.0.
+
+* [ ] **Picker options with the same label** — `calorie`/`foodcalorie` (110 locales, 1000× apart), `foodcalorie`/`kilocalorie` (347), `dot`/`pixel` (279), `dot-per-inch`/`pixel-per-inch` (244), and `day`/`day-person` and the other `*-person` units (all 657) share one display name in a picker.
+
+* [ ] **Preferred unit missing from All units** — `foot-per-second` is in the US speed preferred list but not in `all_unit_names("speed")`; check every curated unit against the category list.
+
+* [ ] **Grouping ignores the number system** — `Symbols.number_for_locale/1` takes grouping from `Format.default_grouping_for/1`, which ignores `-u-nu-`: `te-u-nu-telu`/`-native` render in threes while `data-grouping` says 3,2. Read it from the system's standard pattern, as `Percent` does.
+
+* [ ] **Rendered values the parser refuses** — `Parser.representable?/1` allows 6144 digits but Localize's parser refuses an exponent past ±100 and more than 1024 bytes: `Decimal.new("1E-101")`, 5.0e-324, an 800-digit integer, and a 309-digit float in 4-byte-digit locales render and then fail to parse.
+
+* [ ] **`validate_unit` accepts units no picker offers** — anything Localize reads in the category passes: `meter-and-foot`, `1e6-meter`, `100-meter`, `pow2-meter`.
+
+* [ ] **Negative percent with a leading sign** — tr, ku, eu show `%-45` (`% −45`) where CLDR writes `-%45` (`−% 45`): the sign is outside the field and the minus inside. Parses back correctly; decide the display.
+
 ## Blocked
 
-* [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). On 1.13.0 the parsers also refuse a number of more than 34 significant digits ("a parseable number string"); 1.13.1 reads them. Also remove the `upstream = [{"luminous-flux", "lumen"}]` exclusion in the picker sweep test (1.13.1 files lumen under "luminous-flux"; the sweep passes without it on Localize main 25e28186). Blocked on Localize 1.13.1 reaching hex (1.13.0 is the latest, checked 2026-12-10).
+* [ ] **Require Localize 1.13.1** — Localize c598662e fixes float digits, `-u-nu-native`/`-traditio`/`-finance` (a negative raised, `en-u-nu-finance` rendered blank) and decimals past 34 digits; once 1.13.1 is on hex, raise the requirement, relock, and add native and finance regression tests (the float tests are in `components_test.exs`). On 1.13.0 the parsers also refuse a number of more than 34 significant digits ("a parseable number string"); 1.13.1 reads them. Also remove the `upstream = [{"luminous-flux", "lumen"}]` exclusion in the picker sweep test (1.13.1 files lumen under "luminous-flux"; the sweep passes without it on Localize main 25e28186). If 1.13.1 also fixes `grouping: :sizes` reading "0.125" as 125 in `de` and its {3,3} fallback for non-own systems (hi-u-nu-arab), add regression tests for both; otherwise they stay open against Localize. Blocked on Localize 1.13.1 reaching hex (1.13.0 is the latest, checked 2026-12-10).
 
 ## Done
 
