@@ -688,8 +688,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
       %{value | sign: 1}
     end
 
+    # -0.0 + 0.0 is 0.0. A literal 0.0 is not enough: before OTP 27
+    # 0.0 and -0.0 were the same term, so the compiler returned the
+    # guarded value itself, -0.0.
     defp without_negative_zero(value) when is_float(value) and value == 0.0 do
-      0.0
+      value + 0.0
     end
 
     defp without_negative_zero(value) do
