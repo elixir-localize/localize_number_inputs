@@ -253,13 +253,41 @@ defmodule Localize.Inputs.Number.AdversarialRenderTest do
         refute html =~ "\u221E", context
       end
     end
+  end
 
-    test "the widest value renders with its data-amount" do
-      for value <- [%Decimal{sign: 1, coef: 1, exp: 6143}, Integer.pow(10, 6143)] do
-        html = render_html(:number_input, value: value)
-        assert [_, amount] = Regex.run(~r/data-amount="([0-9.]+)"/, html)
-        assert byte_size(amount) == 6144
-        refute html =~ "\u221E"
+  describe "a value longer than the parser reads" do
+    # `Localize.Number.Parser.parse/2` refuses text over
+    # `max_number_bytes/0` (1024 bytes by default), so an untouched
+    # field holding it would fail as not a number on submit. The cap
+    # is bytes: `ff-Adlm` digits take four.
+    test "renders blank, with no data-amount" do
+      for {value, locale} <- [
+            {Integer.pow(10, 800), :en},
+            {Decimal.new(1, 1, 800), :en},
+            {Decimal.new(-1, 1, -1100), :en},
+            {Integer.pow(10, 300), "ff-Adlm"},
+            {1.797_693_134_862_315_7e308, "ff-Adlm"}
+          ],
+          {component, overrides} <- [
+            {:number_input, [value: value, locale: locale]},
+            {:percent_input, [value: value, locale: locale]},
+            {:unit_input, [value: %{"amount" => value, "unit" => "meter"}, locale: locale]}
+          ] do
+        html = render_html(component, overrides)
+        context = "#{component} #{inspect(overrides, limit: 3, printable_limit: 20)}"
+        assert html =~ ~s(value=""), context
+        refute html =~ "data-amount", context
+      end
+    end
+
+    test "a value that fits renders and parses back" do
+      for {value, locale} <- [{Integer.pow(10, 700), :en}, {Integer.pow(10, 150), "ff-Adlm"}] do
+        html = render_html(:number_input, value: value, locale: locale)
+        assert [_, amount] = Regex.run(~r/data-amount="([0-9]+)"/, html)
+        assert amount == Integer.to_string(value)
+        assert [_, text] = Regex.run(~r/<input[^>]*\svalue="([^"]+)"/, html)
+        assert {:ok, parsed} = Parser.parse_number(text, locale: locale)
+        assert Parser.to_canonical(parsed) == amount
       end
     end
   end

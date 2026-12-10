@@ -101,9 +101,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
       garbage, never raises.
 
     * **A NaN, an infinity, or a number too wide to write out** —
-      a `Decimal` NaN or infinity, and a value of more than 6144
-      digits (`Decimal.new("1e6144")`), render blank with no
-      `data-amount`.
+      a `Decimal` NaN or infinity, a value of more than 6144
+      digits (`Decimal.new("1e6144")`), and a value whose
+      formatted text is longer than the parser reads
+      (`Localize.Number.Parser.max_number_bytes/0`, 1024 bytes by
+      default: about 770 digits in `en`, 210 in `ff-Adlm`), render
+      blank with no `data-amount`, since the form could not submit
+      it back.
 
     * **An unknown or invalid `:formatter_options` entry** — it
       is left out of `data-formatter-options`, and a value that is
@@ -620,8 +624,19 @@ if Code.ensure_loaded?(Phoenix.Component) and
           number_system_option(language_tag) ++ format_options
 
       case Localize.Number.to_string(value, options) do
-        {:ok, formatted} -> {formatted, plain_amount(value)}
+        {:ok, formatted} -> readable_text(formatted, value)
         {:error, _} -> {"", nil}
+      end
+    end
+
+    # Text longer than the parser reads renders blank: an untouched
+    # field would fail as not a number on submit. The cap is bytes,
+    # so a locale with multi-byte digits reaches it with fewer digits.
+    defp readable_text(formatted, value) do
+      if byte_size(formatted) <= Localize.Number.Parser.max_number_bytes() do
+        {formatted, plain_amount(value)}
+      else
+        {"", nil}
       end
     end
 

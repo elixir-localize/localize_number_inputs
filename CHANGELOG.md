@@ -28,6 +28,8 @@
 
 * `Validator.validate_unit/2` accepts only a unit a picker offers for the category; `"meter-and-foot"`, `"100-meter"` and `"1e6-meter"` passed as length units.
 
+* A value whose formatted text is longer than the parser reads (`Localize.Number.Parser.max_number_bytes/0`) renders blank, where an untouched field then failed as not a number.
+
 * No two units in a picker share a label: a unit that is the same quantity as another (`day-person`, and `foodcalorie` beside `kilocalorie`) is left out, and others gain their short name, as `calorie` and `foodcalorie`, both カロリー in `ja`.
 
 * The validators ignore a `:min` or `:max` they cannot read, as documented; such a bound was compared as zero, so `max: "1O0"` rejected every positive number.
