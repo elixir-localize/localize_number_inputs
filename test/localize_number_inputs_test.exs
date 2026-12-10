@@ -517,6 +517,36 @@ defmodule Localize.NumberInputsTest do
   end
 
   describe "Validator.validate_unit/2" do
+    test "accepts only a unit a picker offers for the category" do
+      alias Localize.Inputs.Number.Validator
+
+      for {unit, category} <- [
+            {"meter", "length"},
+            {"millimeter", "length"},
+            {"foot-per-second", "speed"},
+            {"day-person", "duration"},
+            {"square-meter", "area"}
+          ] do
+        assert :ok =
+                 Validator.validate_unit(%{"amount" => "1", "unit" => unit}, category: category),
+               "#{category} #{unit}"
+      end
+
+      for {unit, category, message} <- [
+            {"meter-and-foot", "length", ~s("meter-and-foot" is not a known length unit)},
+            {"100-meter", "length", ~s("100-meter" is not a known length unit)},
+            {"1e6-meter", "length", ~s("1e6-meter" is not a known length unit)},
+            {"pow2-meter", "area", ~s("pow2-meter" is not a known area unit)},
+            {"kilogram", "length", ~s("kilogram" is a mass unit, not length)},
+            {"bogon", "length", ~s("bogon" is not a known length unit)}
+          ] do
+        assert {:error, %Localize.Inputs.ValidationError{errors: errors}} =
+                 Validator.validate_unit(%{"amount" => "1", "unit" => unit}, category: category)
+
+        assert Keyword.get(errors, :unit) == message, "#{category} #{unit}"
+      end
+    end
+
     test "a bare Decimal amount is checked against the bounds" do
       assert {:error, %Localize.Inputs.ValidationError{errors: [{:max, _}]}} =
                Localize.Inputs.Number.Validator.validate_unit(Decimal.new("15"),

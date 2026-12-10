@@ -8,6 +8,7 @@ defmodule Localize.Inputs.Number.Validator do
   """
 
   alias Localize.Inputs.Number.Parser
+  alias Localize.Inputs.Number.Unit
   alias Localize.Inputs.ValidationError
 
   # A bound the validator cannot read: NaN passes every comparison.
@@ -156,8 +157,8 @@ defmodule Localize.Inputs.Number.Validator do
 
   Accepts the `%{"amount" => ..., "unit" => ...}` map shape that
   `Localize.Inputs.Number.Components.unit_input/1` submits. Checks that
-  the amount passes `validate_number/2` and that the unit is a
-  known unit in the given category.
+  the amount passes `validate_number/2` and that the unit is one
+  a unit picker offers for the given category.
 
   ### Arguments
 
@@ -172,11 +173,12 @@ defmodule Localize.Inputs.Number.Validator do
   ### Options
 
   * `:category` — the unit category as a string (e.g. `"length"`).
-    **Required.** The submitted unit is built with
-    `Localize.Unit.new/2` and its category compared, so
-    SI-prefixed units such as `"millimeter"` are accepted.
-    Without a category a submitted unit is reported as an
-    error.
+    **Required.** The submitted unit must be one a unit picker
+    offers for the category, as
+    `Localize.Inputs.Number.Unit.all_unit_names/1` lists them;
+    another unit of the category that Localize can build, such as
+    `"meter-and-foot"`, is an error. Without a category a
+    submitted unit is reported as an error.
 
   * `:required` — when `true`, a missing amount or unit is
     rejected. A blank unit (`""`) is a missing one.
@@ -323,31 +325,25 @@ defmodule Localize.Inputs.Number.Validator do
     [{:unit, "#{describe_unit(unit)} cannot be checked without a unit category"} | errors]
   end
 
+  # The unit must be one a picker for the category offers
+  # (`Unit.all_unit_names/1`, which holds every unit of either list).
+  # Before, any unit Localize could build in the category passed, so a
+  # crafted submit could store `"meter-and-foot"`, `"100-meter"` or
+  # `"1e6-meter"`, which no picker offers and an amount cannot mean.
   defp check_unit_name(errors, unit, category) do
-    # Authoritative validity check: ask Localize.Unit to construct
-    # one. CLDR's `known_units_by_category/0` only lists base units —
-    # SI-prefixed variants like "millimeter" aren't there but are
-    # valid via `Localize.Unit.new/2`. After constructing, verify
-    # the unit's category matches the one the caller expected.
-    case Localize.Unit.new(0, unit) do
-      {:ok, parsed} ->
-        check_unit_category(errors, unit, Localize.Unit.unit_category(parsed), category)
-
-      {:error, _} ->
-        [{:unit, "#{describe_unit(unit)} is not a known #{category} unit"} | errors]
+    if unit in Unit.all_unit_names(category) do
+      errors
+    else
+      [{:unit, unit_error(unit, Localize.Unit.unit_category(unit), category)} | errors]
     end
   end
 
-  defp check_unit_category(errors, _unit, {:ok, category}, category) do
-    errors
+  defp unit_error(unit, {:ok, actual}, category) when actual != category do
+    "#{describe_unit(unit)} is a #{actual} unit, not #{category}"
   end
 
-  defp check_unit_category(errors, unit, {:ok, actual}, category) do
-    [{:unit, "#{describe_unit(unit)} is a #{actual} unit, not #{category}"} | errors]
-  end
-
-  defp check_unit_category(errors, unit, _other, category) do
-    [{:unit, "#{describe_unit(unit)} is not recognised as a #{category} unit"} | errors]
+  defp unit_error(unit, _category_result, category) do
+    "#{describe_unit(unit)} is not a known #{category} unit"
   end
 
   # A submitted unit is echoed in the message, so a long one is cut:
